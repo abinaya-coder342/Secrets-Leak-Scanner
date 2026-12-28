@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SECRET SCAN – Secrets Leak Scanner Platform</title>
+  <style>
+    /* =====================================================================
+       SECRET SCAN v2 – Internal Stylesheet (Dark Navy Cybersecurity Theme)
+       ===================================================================== */
+    :root {
+      --bg-void: #040916;
+      --bg-navy: #071124;
+      --bg-surface: rgba(12, 25, 50, 0.74);
+      --bg-surface-strong: rgba(14, 30, 58, 0.94);
+      --bg-elevated: rgba(20, 39, 74, 0.80);
+      --border-subtle: rgba(56, 189, 248, 0.14);
+      --border-glow: rgba(0, 245, 160, 0.36);
+
+      --neon-green: #00f5a0;
+      --neon-blue: #00d2ff;
+      --neon-indigo: #6366f1;
+      --grad-brand: linear-gradient(135deg, #00f5a0 0%, #00d2ff 100%);
+      --grad-danger: linear-gradient(135deg, #ff4d6d 0%, #ff7a59 100%);
+
+      --sev-critical: #ff4d6d;
+      --sev-critical-bg: rgba(255, 77, 109, 0.14);
+      --sev-high: #ff922b;
+      --sev-high-bg: rgba(255, 146, 43, 0.14);
+      --sev-medium: #ffd43b;
+      --sev-medium-bg: rgba(255, 212, 59, 0.14);
+      --sev-low: #38bdf8;
+      --sev-low-bg: rgba(56, 189, 248, 0.14);
+      --sev-secure: #00f5a0;
+      --sev-secure-bg: rgba(0, 245, 160, 0.14);
+
+      --text-primary: #eef4ff;
+      --text-secondary: #9ab0cf;
+      --text-muted: #647c9e;
+
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-glass: 0 12px 40px rgba(0, 0, 0, 0.44);
+
+      --sidebar-width: 266px;
+      --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(0, 210, 255, 0.12), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(0, 245, 160, 0.10), transparent 34%),
+        radial-gradient(circle at 75% 88%, rgba(99, 102, 241, 0.10), transparent 40%),
+        linear-gradient(rgba(56, 189, 248, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+      background-attachment: fixed;
+      min-height: 100vh;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: rgba(4, 9, 22, 0.7); }
+    ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.25); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0, 245, 160, 0.45); }
+
+    /* Layout Shell */
+    .app-shell { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      position: fixed; top: 0; left: 0; bottom: 0;
+      width: var(--sidebar-width);
+      background: rgba(6, 14, 30, 0.9);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border-right: 1px solid var(--border-subtle);
+      display: flex; flex-direction: column;
+      padding: 20px 15px; z-index: 40;
+      transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+      overflow-y: auto;
+    }
+
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      padding: 4px 10px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 16px;
+    }
+    .brand-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(0,245,160,0.18), rgba(0,210,255,0.18));
+      border: 1px solid rgba(0,245,160,0.45);
+      display: grid; place-items: center;
+      box-shadow: 0 0 22px rgba(0,245,160,0.18); flex-shrink: 0;
+    }
+    .brand-icon svg { width: 22px; height: 22px; color: var(--neon-green); }
+    .brand-text h1 {
+      font-size: 1.03rem; font-weight: 800; letter-spacing: 0.08em;
+      background: var(--grad-brand); -webkit-background-clip: text; background-clip: text; color: transparent;
+      line-height: 1.15;
+    }
+    .brand-text span { font-size: 0.69rem; color: var(--text-muted); letter-spacing: 0.04em; }
+
+    .nav-label {
+      font-size: 0.66rem; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--text-muted);
+      padding: 0 12px; margin: 12px 0 6px;
+    }
+    .nav-list { display: flex; flex-direction: column; gap: 5px; list-style: none; }
+    .nav-btn {
+      width: 100%; display: flex; align-items: center; gap: 11px;
+      padding: 10px 13px; border-radius: var(--radius-sm);
+      border: 1px solid transparent; background: transparent;
+      color: var(--text-secondary); font-family: inherit;
+      font-size: 0.88rem; font-weight: 500; cursor: pointer;
+      transition: all 0.2s ease; text-align: left;
+    }
+    .nav-btn svg { width: 17px; height: 17px; flex-shrink: 0; opacity: 0.86; }
+    .nav-btn:hover { background: rgba(56,189,248,0.08); color: var(--text-primary); transform: translateX(2px); }
+    .nav-btn.active {
+      background: linear-gradient(90deg, rgba(0,245,160,0.14), rgba(0,210,255,0.07));
+      border-color: rgba(0,245,160,0.28); color: var(--neon-green);
+      box-shadow: inset 3px 0 0 var(--neon-green);
+    }
+    .nav-btn.active svg { color: var(--neon-green); opacity: 1; }
+    .nav-badge {
+      margin-left: auto; font-size: 0.69rem; font-weight: 700;
+      padding: 2px 7px; border-radius: 99px;
+      background: rgba(255,77,109,0.18); color: var(--sev-critical);
+      border: 1px solid rgba(255,77,109,0.35); display: none;
+    }
+    .nav-badge.show { display: inline-flex; }
+
+    .sidebar-footer {
+      margin-top: auto; padding: 13px; border-radius: var(--radius-md);
+      background: rgba(0,245,160,0.05); border: 1px solid rgba(0,245,160,0.16);
+    }
+    .local-pill {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.74rem; font-weight: 600; color: var(--neon-green); margin-bottom: 5px;
+    }
+    .sidebar-footer p { font-size: 0.71rem; color: var(--text-muted); line-height: 1.4; }
+
+    .pulse-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--neon-green); animation: pulse 2s infinite; flex-shrink: 0;
+    }
+    .pulse-dot.critical { background: var(--sev-critical); animation-name: pulse-danger; }
+    .pulse-dot.high { background: var(--sev-high); }
+    .pulse-dot.medium { background: var(--sev-medium); }
+    .pulse-dot.low { background: var(--sev-low); }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(0,245,160,0.65); }
+      70% { box-shadow: 0 0 0 8px rgba(0,245,160,0); }
+      100% { box-shadow: 0 0 0 0 rgba(0,245,160,0); }
+    }
+    @keyframes pulse-danger {
+      0% { box-shadow: 0 0 0 0 rgba(255,77,109,0.7); }
+      70% { box-shadow: 0 0 0 9px rgba(255,77,109,0); }
+      100% { box-shadow: 0 0 0 0 rgba(255,77,109,0); }
+    }
+
+    /* Main Content */
+    .main-area { flex: 1; margin-left: var(--sidebar-width); display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 15px 30px;
+      background: rgba(6,14,30,0.82); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .mobile-menu-btn {
+      display: none; background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+      color: var(--text-primary); border-radius: 9px; width: 38px; height: 38px;
+      align-items: center; justify-content: center; cursor: pointer;
+    }
+    .page-title h2 { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em; }
+    .page-title p { font-size: 0.77rem; color: var(--text-muted); }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+    .status-chip {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px;
+      border-radius: 99px; font-size: 0.73rem; font-weight: 700; letter-spacing: 0.05em;
+      background: var(--sev-secure-bg); color: var(--sev-secure);
+      border: 1px solid rgba(0,245,160,0.3); text-transform: uppercase;
+    }
+    .status-chip.critical { background: var(--sev-critical-bg); color: var(--sev-critical); border-color: rgba(255,77,109,0.4); }
+    .status-chip.high { background: var(--sev-high-bg); color: var(--sev-high); border-color: rgba(255,146,43,0.4); }
+    .status-chip.medium { background: var(--sev-medium-bg); color: var(--sev-medium); border-color: rgba(255,212,59,0.4); }
+    .status-chip.low { background: var(--sev-low-bg); color: var(--sev-low); border-color: rgba(56,189,248,0.4); }
+
+    .content { padding: 26px 30px 48px; max-width: 1460px; width: 100%; margin: 0 auto; }
+    .view-section { display: none; animation: fadeSlideIn 0.28s ease; }
+    .view-section.active { display: block; }
+    @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Cards */
+    .card {
+      background: var(--bg-surface); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
+      padding: 20px 22px; box-shadow: var(--shadow-glass);
+      transition: border-color 0.25s ease, transform 0.25s ease;
+    }
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 16px; flex-wrap: wrap;
+    }
+    .card-title { display: flex; align-items: center; gap: 9px; font-size: 0.96rem; font-weight: 700; }
+    .card-title svg { width: 18px; height: 18px; color: var(--neon-blue); flex-shrink: 0; }
+    .card-subtitle { font-size: 0.77rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 9px 16px; border-radius: var(--radius-sm);
+      font-family: inherit; font-size: 0.84rem; font-weight: 600;
+      border: 1px solid transparent; cursor: pointer; transition: all 0.2s ease;
+      text-decoration: none; white-space: nowrap;
+    }
+    .btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+    .btn-primary {
+      background: var(--grad-brand); color: #03131d;
+      box-shadow: 0 4px 20px rgba(0,245,160,0.24);
+    }
+    .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 6px 26px rgba(0,210,255,0.34); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-secondary {
+      background: rgba(56,189,248,0.1); color: var(--neon-blue);
+      border-color: rgba(56,189,248,0.28);
+    }
+    .btn-secondary:hover { background: rgba(56,189,248,0.2); border-color: rgba(56,189,248,0.55); transform: translateY(-1px); }
+    .btn-ghost {
+      background: rgba(255,255,255,0.04); color: var(--text-secondary);
+      border-color: rgba(255,255,255,0.1);
+    }
+    .btn-ghost:hover { background: rgba(255,255,255,0.1); color: var(--text-primary); }
+    .btn-danger {
+      background: rgba(255,77,109,0.12); color: var(--sev-critical);
+      border-color: rgba(255,77,109,0.32);
+    }
+    .btn-danger:hover { background: rgba(255,77,109,0.24); border-color: rgba(255,77,109,0.6); }
+    .btn-sm { padding: 6px 11px; font-size: 0.77rem; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 99px; font-size: 0.7rem;
+      font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+      border: 1px solid transparent; white-space: nowrap;
+    }
+    .badge-critical { background: var(--sev-critical-bg); color: var(--sev-critical); border-color: rgba(255,77,109,0.35); }
+    .badge-high { background: var(--sev-high-bg); color: var(--sev-high); border-color: rgba(255,146,43,0.35); }
+    .badge-medium { background: var(--sev-medium-bg); color: var(--sev-medium); border-color: rgba(255,212,59,0.35); }
+    .badge-low { background: var(--sev-low-bg); color: var(--sev-low); border-color: rgba(56,189,248,0.35); }
+    .badge-secure { background: var(--sev-secure-bg); color: var(--sev-secure); border-color: rgba(0,245,160,0.35); }
+    .badge-status {
+      background: rgba(99,102,241,0.14); color: #a5b4fc;
+      border-color: rgba(99,102,241,0.32); text-transform: none; letter-spacing: 0; font-weight: 600;
+    }
+    .badge-status.confirmed { background: rgba(255,77,109,0.12); color: #ff8fa3; border-color: rgba(255,77,109,0.3); }
+    .badge-src {
+      background: rgba(0,210,255,0.1); color: #7dd3fc; border-color: rgba(0,210,255,0.25);
+      text-transform: uppercase; font-size: 0.65rem;
+    }
+    .badge-src.github { background: rgba(168,85,247,0.14); color: #d8b4fe; border-color: rgba(168,85,247,0.3); }
+    .badge-src.folder { background: rgba(0,245,160,0.12); color: var(--neon-green); border-color: rgba(0,245,160,0.3); }
+
+    /* Hero Banner */
+    .hero-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 22px;
+      padding: 22px 26px; border-radius: var(--radius-lg);
+      background: linear-gradient(125deg, rgba(0,245,160,0.1) 0%, rgba(0,210,255,0.08) 52%, rgba(12,25,50,0.88) 100%);
+      border: 1px solid rgba(0,245,160,0.24); margin-bottom: 22px; flex-wrap: wrap;
+      position: relative; overflow: hidden;
+    }
+    .hero-copy h3 {
+      font-size: 1.35rem; font-weight: 800; margin-bottom: 5px;
+      background: linear-gradient(90deg, #fff 0%, #8be9fd 55%, #00f5a0 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero-copy p { font-size: 0.87rem; color: var(--text-secondary); max-width: 660px; }
+    .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* KPI Grid (5 cards on wide screens) */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 15px; margin-bottom: 22px;
+    }
+    .kpi-card { position: relative; overflow: hidden; padding: 18px 18px; }
+    .kpi-card::before {
+      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: var(--accent-line, var(--grad-brand)); opacity: 0.9;
+    }
+    .kpi-card:hover { transform: translateY(-3px); border-color: rgba(0,210,255,0.36); }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .kpi-label { font-size: 0.72rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-icon {
+      width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+      background: var(--icon-bg, rgba(0,210,255,0.14)); color: var(--icon-color, var(--neon-blue));
+    }
+    .kpi-icon svg { width: 17px; height: 17px; }
+    .kpi-value { font-size: 1.9rem; font-weight: 800; line-height: 1.1; margin-bottom: 3px; font-variant-numeric: tabular-nums; }
+    .kpi-hint { font-size: 0.72rem; color: var(--text-muted); }
+
+    /* Dashboard Grids */
+    .dash-grid { display: grid; grid-template-columns: 1.05fr 1.2fr 1fr; gap: 18px; margin-bottom: 20px; }
+    .dash-bottom-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; }
+
+    /* Security Score Gauge */
+    .gauge-wrap { display: flex; flex-direction: column; align-items: center; padding: 4px 0; }
+    .gauge-svg { width: 196px; height: 146px; overflow: visible; }
+    .gauge-score-text { font-size: 2.1rem; font-weight: 800; fill: var(--text-primary); }
+    .gauge-sub-text { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; fill: var(--text-muted); }
+    .score-disclaimer {
+      font-size: 0.7rem; color: var(--text-muted); text-align: center;
+      background: rgba(4,9,22,0.52); border: 1px dashed rgba(56,189,248,0.2);
+      padding: 7px 10px; border-radius: 8px; margin-top: 8px; line-height: 1.35;
+    }
+    .summary-meta-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; width: 100%; margin-top: 10px; }
+    .summary-mini {
+      background: rgba(4,9,22,0.5); border: 1px solid rgba(56,189,248,0.1);
+      border-radius: var(--radius-sm); padding: 9px 11px;
+    }
+    .summary-mini span { display: block; font-size: 0.68rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .summary-mini strong { font-size: 0.85rem; color: var(--text-primary); display: block; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Donut & Bars */
+    .donut-layout { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: center; padding: 4px 0; }
+    .donut-svg { width: 152px; height: 152px; flex-shrink: 0; }
+    .donut-legend { display: flex; flex-direction: column; gap: 9px; min-width: 138px; flex: 1; }
+    .legend-row {
+      display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem;
+      padding: 6px 10px; border-radius: 8px; background: rgba(4,9,22,0.45);
+    }
+    .legend-label { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+    .bar-list { display: flex; flex-direction: column; gap: 11px; }
+    .bar-item-top { display: flex; justify-content: space-between; font-size: 0.81rem; margin-bottom: 4px; }
+    .bar-item-top span { color: var(--text-secondary); }
+    .bar-track { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.07); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; background: var(--grad-brand); transition: width 0.55s ease; }
+
+    .activity-list { display: flex; flex-direction: column; gap: 9px; }
+    .activity-item {
+      display: flex; align-items: center; gap: 12px; padding: 11px 13px;
+      border-radius: var(--radius-sm); background: rgba(4,9,22,0.48);
+      border: 1px solid rgba(56,189,248,0.1); cursor: pointer; transition: all 0.2s ease;
+    }
+    .activity-item:hover { border-color: rgba(0,245,160,0.38); background: rgba(14,30,58,0.75); transform: translateX(3px); }
+    .activity-icon {
+      width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+      background: rgba(0,210,255,0.12); color: var(--neon-blue); flex-shrink: 0;
+    }
+    .activity-icon svg { width: 16px; height: 16px; }
+    .activity-main { flex: 1; min-width: 0; }
+    .activity-name { font-size: 0.86rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .activity-meta { font-size: 0.72rem; color: var(--text-muted); }
+
+    .trend-bars { display: flex; align-items: flex-end; gap: 9px; height: 175px; padding: 12px 6px 2px; }
+    .trend-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; height: 100%; min-width: 24px; }
+    .trend-value { font-size: 0.68rem; font-weight: 700; color: var(--text-secondary); }
+    .trend-bar { width: 100%; max-width: 34px; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, var(--neon-blue), rgba(0,245,160,0.45)); min-height: 6px; transition: height 0.5s ease; }
+    .trend-bar.has-crit { background: linear-gradient(180deg, var(--sev-critical), rgba(255,146,43,0.55)); }
+    .trend-label { font-size: 0.64rem; color: var(--text-muted); max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Scanner View */
+    .scanner-tabs {
+      display: inline-flex; padding: 4px; border-radius: 12px;
+      background: rgba(4,9,22,0.68); border: 1px solid var(--border-subtle); gap: 4px; flex-wrap: wrap;
+    }
+    .tab-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 8px 14px; border-radius: 8px; border: none; background: transparent;
+      color: var(--text-secondary); font-family: inherit; font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; transition: all 0.2s ease;
+    }
+    .tab-btn svg { width: 15px; height: 15px; }
+    .tab-btn:hover { color: var(--text-primary); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(0,245,160,0.2), rgba(0,210,255,0.16));
+      color: var(--neon-green); box-shadow: 0 0 0 1px rgba(0,245,160,0.34);
+    }
+
+    .scanner-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .toolbar-group { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .field-label { font-size: 0.76rem; color: var(--text-secondary); font-weight: 600; }
+    .select-input, .text-input {
+      background: rgba(4,9,22,0.82); border: 1px solid var(--border-subtle);
+      color: var(--text-primary); border-radius: var(--radius-sm);
+      padding: 8px 11px; font-family: inherit; font-size: 0.83rem; outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .select-input:focus, .text-input:focus { border-color: var(--neon-blue); box-shadow: 0 0 0 3px rgba(0,210,255,0.14); }
+
+    /* Realtime Status Bar */
+    .realtime-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 9px 14px; border-radius: var(--radius-sm); margin-bottom: 10px;
+      background: rgba(0,245,160,0.06); border: 1px solid rgba(0,245,160,0.2);
+      font-size: 0.8rem; flex-wrap: wrap;
+    }
+    .realtime-bar.warn { background: rgba(255,146,43,0.1); border-color: rgba(255,146,43,0.35); color: #fdba74; }
+    .realtime-bar.crit { background: rgba(255,77,109,0.1); border-color: rgba(255,77,109,0.4); color: #fda4af; }
+    .rt-warnings-list {
+      display: none; margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm);
+      background: rgba(255,77,109,0.06); border: 1px solid rgba(255,77,109,0.22);
+      font-size: 0.78rem; gap: 6px; flex-direction: column;
+    }
+    .rt-warnings-list.show { display: flex; }
+    .rt-warning-item { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Code Editor with Suspicious Line Gutter Highlighting */
+    .editor-shell {
+      display: flex; background: #030712; border: 1px solid rgba(56,189,248,0.22);
+      border-radius: var(--radius-md); overflow: hidden; min-height: 330px; max-height: 490px;
+      box-shadow: inset 0 2px 16px rgba(0,0,0,0.5);
+    }
+    .editor-shell:focus-within { border-color: var(--neon-green); box-shadow: 0 0 0 3px rgba(0,245,160,0.12); }
+    .editor-gutter {
+      width: 54px; padding: 14px 0; background: rgba(10,20,42,0.88);
+      border-right: 1px solid rgba(56,189,248,0.12);
+      font-family: var(--font-mono); font-size: 0.81rem; line-height: 1.65;
+      color: var(--text-muted); text-align: right; user-select: none;
+      overflow: hidden; flex-shrink: 0;
+    }
+    .gutter-line { padding: 0 9px; height: calc(0.81rem * 1.65); }
+    .gutter-line.flagged { background: rgba(255,77,109,0.25); color: #ff8fa3; font-weight: 700; box-shadow: inset 3px 0 0 var(--sev-critical); }
+    .editor-textarea {
+      flex: 1; width: 100%; min-height: 330px; padding: 14px 16px;
+      background: transparent; border: none; outline: none; resize: vertical;
+      color: #d7e6ff; font-family: var(--font-mono); font-size: 0.83rem;
+      line-height: 1.65; white-space: pre; overflow: auto; tab-size: 4;
+    }
+    .editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+    .editor-stats { font-size: 0.76rem; color: var(--text-muted); font-family: var(--font-mono); }
+
+    /* Dropzone & File Queue */
+    .dropzone {
+      border: 2px dashed rgba(56,189,248,0.34); border-radius: var(--radius-lg);
+      background: rgba(4,10,24,0.55); padding: 40px 22px; text-align: center;
+      cursor: pointer; transition: all 0.25s ease;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--neon-green); background: rgba(0,245,160,0.06); }
+    .dropzone-icon {
+      width: 58px; height: 58px; margin: 0 auto 14px; border-radius: 16px;
+      background: linear-gradient(135deg, rgba(0,245,160,0.15), rgba(0,210,255,0.15));
+      border: 1px solid rgba(0,210,255,0.3); display: grid; place-items: center; color: var(--neon-blue);
+    }
+    .dropzone-icon svg { width: 28px; height: 28px; }
+    .dropzone h4 { font-size: 1rem; margin-bottom: 5px; }
+    .dropzone p { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 14px; }
+    .ext-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .ext-chip {
+      padding: 3px 8px; border-radius: 6px; font-family: var(--font-mono); font-size: 0.71rem;
+      background: rgba(56,189,248,0.1); color: var(--neon-blue); border: 1px solid rgba(56,189,248,0.2);
+    }
+    .file-queue {
+      display: none; flex-direction: column; gap: 8px; margin-top: 16px;
+      padding: 14px; border-radius: var(--radius-md);
+      background: rgba(0,245,160,0.05); border: 1px solid rgba(0,245,160,0.24);
+    }
+    .file-queue.show { display: flex; }
+    .file-queue-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 11px; border-radius: 8px; background: rgba(4,9,22,0.58); font-size: 0.81rem;
+    }
+    .file-queue-item span { color: var(--text-muted); font-size: 0.74rem; }
+
+    .github-box {
+      padding: 26px 24px; border-radius: var(--radius-md);
+      background: rgba(4,10,24,0.62); border: 1px solid rgba(56,189,248,0.2);
+    }
+    .github-input-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    .github-input-row .text-input { flex: 1; min-width: 260px; font-family: var(--font-mono); font-size: 0.84rem; }
+
+    .security-note {
+      display: flex; align-items: flex-start; gap: 11px; margin-top: 16px;
+      padding: 12px 15px; border-radius: var(--radius-sm);
+      background: rgba(0,210,255,0.06); border: 1px solid rgba(0,210,255,0.18);
+      font-size: 0.79rem; color: var(--text-secondary);
+    }
+    .security-note svg { width: 17px; height: 17px; color: var(--neon-blue); flex-shrink: 0; margin-top: 2px; }
+
+    /* Tables & Results */
+    .results-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 18px 22px; border-radius: var(--radius-lg);
+      background: var(--bg-surface-strong); border: 1px solid var(--border-subtle);
+      margin-bottom: 18px; flex-wrap: wrap;
+    }
+    .results-meta { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+    .res-stat span { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+    .res-stat strong { font-size: 0.96rem; color: var(--text-primary); }
+
+    .results-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .filter-pills { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .pill-btn {
+      padding: 5px 12px; border-radius: 99px; font-size: 0.74rem; font-weight: 700;
+      border: 1px solid rgba(255,255,255,0.12); background: rgba(4,9,22,0.55);
+      color: var(--text-secondary); cursor: pointer; transition: all 0.2s ease;
+    }
+    .pill-btn:hover { color: var(--text-primary); border-color: rgba(56,189,248,0.45); }
+    .pill-btn.active { background: rgba(0,210,255,0.18); color: var(--neon-blue); border-color: var(--neon-blue); }
+
+    .search-box { position: relative; min-width: 220px; flex: 1; max-width: 320px; }
+    .search-box svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text-muted); }
+    .search-box .text-input { width: 100%; padding-left: 33px; }
+
+    .table-wrap { overflow-x: auto; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); background: rgba(4,9,22,0.52); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    thead { background: rgba(14,30,58,0.88); }
+    th {
+      text-align: left; padding: 12px 14px; font-size: 0.7rem; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted);
+      border-bottom: 1px solid var(--border-subtle); white-space: nowrap;
+    }
+    td { padding: 12px 14px; border-bottom: 1px solid rgba(56,189,248,0.08); vertical-align: middle; }
+    tbody tr.finding-row { cursor: pointer; transition: background 0.16s ease; }
+    tbody tr.finding-row:hover { background: rgba(56,189,248,0.09); }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .line-pill {
+      font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;
+      padding: 3px 8px; border-radius: 6px; background: rgba(56,189,248,0.12); color: var(--neon-blue);
+    }
+    .masked-chip {
+      display: inline-block; margin-top: 3px; font-family: var(--font-mono); font-size: 0.72rem;
+      color: #93c5fd; background: rgba(2,6,23,0.75); border: 1px solid rgba(56,189,248,0.16);
+      padding: 2px 7px; border-radius: 5px;
+    }
+    .conf-meter { display: flex; align-items: center; gap: 7px; }
+    .conf-track { width: 48px; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; }
+    .conf-fill { height: 100%; border-radius: 99px; background: var(--grad-brand); }
+
+    /* Highlighted Lines */
+    .code-highlights { display: flex; flex-direction: column; gap: 7px; }
+    .code-line-card {
+      display: flex; align-items: stretch; border-radius: var(--radius-sm);
+      background: #030712; border: 1px solid rgba(56,189,248,0.12);
+      border-left: 4px solid var(--neon-blue); overflow: hidden; font-family: var(--font-mono); font-size: 0.79rem;
+    }
+    .code-line-card.critical { border-left-color: var(--sev-critical); background: rgba(255,77,109,0.05); }
+    .code-line-card.high { border-left-color: var(--sev-high); background: rgba(255,146,43,0.05); }
+    .code-line-card.medium { border-left-color: var(--sev-medium); background: rgba(255,212,59,0.05); }
+    .code-ln {
+      padding: 9px 11px; min-width: 110px; text-align: right; color: var(--text-muted);
+      background: rgba(14,30,58,0.55); border-right: 1px solid rgba(255,255,255,0.06);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .code-text { padding: 9px 13px; color: #dbeafe; overflow-x: auto; white-space: pre; flex: 1; }
+
+    /* Env Snippet */
+    .env-snippet {
+      margin-top: 10px; background: #020611; border: 1px solid rgba(0,245,160,0.22);
+      border-radius: var(--radius-sm); overflow: hidden;
+    }
+    .env-snippet-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 11px; background: rgba(0,245,160,0.07);
+      border-bottom: 1px solid rgba(0,245,160,0.14); font-size: 0.72rem; font-weight: 600; color: var(--neon-green);
+    }
+    .env-snippet pre { padding: 11px 13px; font-family: var(--font-mono); font-size: 0.78rem; color: #a7f3d0; overflow-x: auto; line-height: 1.5; white-space: pre-wrap; }
+
+    /* Security Assistant */
+    .assistant-disclaimer {
+      display: flex; align-items: center; gap: 10px; padding: 11px 14px;
+      border-radius: var(--radius-sm); background: rgba(99,102,241,0.1);
+      border: 1px solid rgba(99,102,241,0.3); font-size: 0.79rem; color: #c7d2fe; margin-bottom: 14px;
+    }
+    .quick-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .assistant-thread {
+      display: flex; flex-direction: column; gap: 12px; min-height: 240px; max-height: 440px;
+      overflow-y: auto; padding: 14px; border-radius: var(--radius-md);
+      background: rgba(3,8,20,0.65); border: 1px solid var(--border-subtle); margin-bottom: 14px;
+    }
+    .msg { max-width: 90%; padding: 12px 15px; border-radius: 12px; font-size: 0.84rem; line-height: 1.55; }
+    .msg.user { align-self: flex-end; background: rgba(0,210,255,0.16); border: 1px solid rgba(0,210,255,0.3); color: var(--text-primary); }
+    .msg.bot { align-self: flex-start; background: rgba(14,30,58,0.88); border: 1px solid rgba(0,245,160,0.22); }
+    .msg.bot h4 { font-size: 0.9rem; color: var(--neon-green); margin-bottom: 6px; }
+    .msg.bot .ans-text { white-space: pre-wrap; color: var(--text-secondary); }
+    .assistant-input-row { display: flex; gap: 10px; }
+    .assistant-input-row .text-input { flex: 1; }
+
+    /* Toolkit */
+    .toolkit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .checklist-item {
+      display: flex; align-items: flex-start; gap: 10px; padding: 9px 11px;
+      border-radius: 8px; background: rgba(4,9,22,0.5); border: 1px solid rgba(255,255,255,0.05);
+      font-size: 0.83rem; cursor: pointer;
+    }
+    .checklist-item input { margin-top: 4px; accent-color: var(--neon-green); width: 15px; height: 15px; }
+    .checklist-item.done span { text-decoration: line-through; color: var(--text-muted); }
+    .guideline-item {
+      padding: 11px 13px; border-radius: 10px; background: rgba(4,9,22,0.52);
+      border-left: 3px solid var(--neon-blue); margin-bottom: 10px; font-size: 0.83rem;
+    }
+    .guideline-item strong { display: block; color: var(--text-primary); margin-bottom: 2px; }
+    .guideline-item span { color: var(--text-secondary); }
+    .stack-checks { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .stack-check {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+      border-radius: 99px; background: rgba(4,9,22,0.65); border: 1px solid var(--border-subtle);
+      font-size: 0.78rem; cursor: pointer;
+    }
+    .stack-check input { accent-color: var(--neon-green); }
+
+    /* Modals & Overlays */
+    .scan-overlay, .modal-backdrop {
+      position: fixed; inset: 0; z-index: 95; display: none;
+      align-items: center; justify-content: center;
+      background: rgba(3,8,20,0.8); backdrop-filter: blur(10px);
+    }
+    .scan-overlay.show, .modal-backdrop.show { display: flex; }
+    .scan-modal {
+      width: min(440px, 92vw); padding: 30px 26px; border-radius: var(--radius-lg);
+      background: var(--bg-surface-strong); border: 1px solid rgba(0,245,160,0.35); text-align: center;
+    }
+    .radar {
+      width: 78px; height: 78px; margin: 0 auto 18px; border-radius: 50%;
+      border: 2px solid rgba(0,245,160,0.3); position: relative; display: grid; place-items: center;
+    }
+    .radar::before {
+      content: ""; position: absolute; inset: -6px; border-radius: 50%;
+      border: 2px solid transparent; border-top-color: var(--neon-green); border-right-color: var(--neon-blue);
+      animation: spin 1.1s linear infinite;
+    }
+    .radar svg { width: 30px; height: 30px; color: var(--neon-green); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .progress-track { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 14px 0 8px; }
+    .progress-fill { height: 100%; width: 0%; border-radius: 99px; background: var(--grad-brand); transition: width 0.25s ease; }
+
+    .modal-box {
+      width: min(640px, 94vw); max-height: 90vh; overflow-y: auto;
+      padding: 24px; border-radius: var(--radius-lg);
+      background: var(--bg-surface-strong); border: 1px solid rgba(56,189,248,0.32);
+      box-shadow: 0 24px 64px rgba(0,0,0,0.68);
+    }
+    .modal-box.danger { width: min(420px, 92vw); border-color: rgba(255,77,109,0.4); }
+    .modal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+    .detail-block {
+      background: rgba(4,9,22,0.58); border: 1px solid rgba(255,255,255,0.07);
+      border-radius: var(--radius-sm); padding: 11px 13px;
+    }
+    .detail-block h5 { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--neon-blue); margin-bottom: 5px; }
+    .detail-block.danger h5 { color: var(--sev-critical); }
+    .detail-block.fix h5 { color: var(--neon-green); }
+    .detail-block.rotate h5 { color: var(--sev-high); }
+    .detail-block p { font-size: 0.82rem; color: var(--text-secondary); }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+
+    /* Empty & Toast */
+    .empty-state { text-align: center; padding: 40px 18px; color: var(--text-muted); }
+    .empty-state-icon {
+      width: 54px; height: 54px; margin: 0 auto 12px; border-radius: 15px;
+      background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.18);
+      display: grid; place-items: center; color: var(--neon-blue);
+    }
+    .empty-state-icon.secure { background: rgba(0,245,160,0.1); border-color: rgba(0,245,160,0.3); color: var(--neon-green); }
+    .empty-state-icon svg { width: 24px; height: 24px; }
+    .empty-state h4 { color: var(--text-primary); margin-bottom: 5px; }
+    .empty-state p { font-size: 0.84rem; max-width: 440px; margin: 0 auto 14px; }
+
+    .toast-container { position: fixed; right: 20px; bottom: 20px; z-index: 120; display: flex; flex-direction: column; gap: 9px; max-width: 360px; }
+    .toast {
+      display: flex; align-items: flex-start; gap: 10px; padding: 12px 15px;
+      border-radius: var(--radius-sm); background: rgba(10,22,46,0.96);
+      border: 1px solid rgba(56,189,248,0.35); box-shadow: 0 14px 36px rgba(0,0,0,0.55);
+      font-size: 0.82rem; animation: toastIn 0.25s ease;
+    }
+    .toast.success { border-color: rgba(0,245,160,0.45); }
+    .toast.error { border-color: rgba(255,77,109,0.5); }
+    .toast-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; background: var(--neon-blue); flex-shrink: 0; }
+    .toast.success .toast-dot { background: var(--neon-green); }
+    .toast.error .toast-dot { background: var(--sev-critical); }
+    @keyframes toastIn { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: translateX(0); } }
+
+    .sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(2,6,17,0.65); z-index: 35; }
+
+    /* Responsive */
+    @media (max-width: 1280px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .dash-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 980px) {
+      .toolkit-grid { grid-template-columns: 1fr; }
+      .dash-bottom-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-backdrop.show { display: block; }
+      .main-area { margin-left: 0; }
+      .mobile-menu-btn { display: inline-flex; }
+      .topbar { padding: 13px 16px; }
+      .content { padding: 18px 14px 40px; }
+      .dash-grid { grid-template-columns: 1fr; }
+      .modal-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .status-chip { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+  <div class="app-shell">
+    <!-- ==================== SIDEBAR ==================== -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>SECRET SCAN</h1>
+          <span>Security Platform v2</span>
+        </div>
+      </div>
+
+      <div class="nav-label">Platform</div>
+      <ul class="nav-list">
+        <li><button class="nav-btn active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          Dashboard
+        </button></li>
+        <li><button class="nav-btn" data-view="scanner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          Code &amp; Repo Scanner
+        </button></li>
+        <li><button class="nav-btn" data-view="results">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          Scan Results
+          <span class="nav-badge" id="resultsNavBadge">0</span>
+        </button></li>
+        <li><button class="nav-btn" data-view="assistant">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Security Assistant
+        </button></li>
+      </ul>
+
+      <div class="nav-label">Utilities</div>
+      <ul class="nav-list">
+        <li><button class="nav-btn" data-view="toolkit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          Security Toolkit
+        </button></li>
+        <li><button class="nav-btn" data-view="history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Scan History
+        </button></li>
+      </ul>
+
+      <div class="sidebar-footer">
+        <div class="local-pill"><span class="pulse-dot"></span>Local &amp; Privacy-First</div>
+        <p>All code analysis runs locally using regex + Shannon entropy. Raw credentials are masked and never exported. Public GitHub scans fetch permitted files only.</p>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN ==================== -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="page-title">
+            <h2 id="topbarTitle">Security Dashboard</h2>
+            <p id="topbarSubtitle">Overview of repositories, files, vulnerabilities &amp; estimated security score</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <div class="status-chip" id="globalStatusChip">
+            <span class="pulse-dot" id="globalStatusDot"></span>
+            <span id="globalStatusText">READY</span>
+          </div>
+          <button class="btn btn-primary btn-sm" id="quickScanBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            New Scan
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+        <section class="view-section active" id="view-dashboard">
+          <div class="hero-banner">
+            <div class="hero-copy">
+              <h3>Advanced Secrets Leak Detection Platform</h3>
+              <p>Scan code in real time as you type, analyze multi-file folders or public GitHub repositories, track remediation status, and export sanitized JSON, TXT, or PDF reports.</p>
+            </div>
+            <div class="hero-actions">
+              <button class="btn btn-primary" id="heroStartScanBtn">Open Scanner</button>
+              <button class="btn btn-secondary" id="heroLoadSampleBtn">Try Sample Demo</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card kpi-card" style="--accent-line: linear-gradient(90deg,#a855f7,#6366f1); --icon-bg: rgba(168,85,247,0.14); --icon-color:#c084fc;">
+              <div class="kpi-top"><span class="kpi-label">Repos Scanned</span><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg></div></div>
+              <div class="kpi-value" id="kpiTotalRepos">0</div>
+              <div class="kpi-hint">Public GitHub repositories</div>
+            </div>
+            <div class="card kpi-card" style="--accent-line: linear-gradient(90deg,#00f5a0,#00d2ff); --icon-bg: rgba(0,245,160,0.14); --icon-color:#00f5a0;">
+              <div class="kpi-top"><span class="kpi-label">Files Scanned</span><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div></div>
+              <div class="kpi-value" id="kpiFilesScanned">0</div>
+              <div class="kpi-hint">Uploads, folders &amp; repo files</div>
+            </div>
+            <div class="card kpi-card" style="--accent-line: linear-gradient(90deg,#00d2ff,#6366f1); --icon-bg: rgba(0,210,255,0.14); --icon-color:#00d2ff;">
+              <div class="kpi-top"><span class="kpi-label">Vulnerabilities</span><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></div></div>
+              <div class="kpi-value" id="kpiTotalVulns">0</div>
+              <div class="kpi-hint">Total masked findings logged</div>
+            </div>
+            <div class="card kpi-card" style="--accent-line: linear-gradient(90deg,#ff4d6d,#ff7a59); --icon-bg: rgba(255,77,109,0.14); --icon-color:#ff4d6d;">
+              <div class="kpi-top"><span class="kpi-label">Critical</span><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div></div>
+              <div class="kpi-value" id="kpiCriticalIssues" style="color:var(--sev-critical);">0</div>
+              <div class="kpi-hint">Rotate immediately</div>
+            </div>
+            <div class="card kpi-card" style="--accent-line: linear-gradient(90deg,#ff922b,#ffd43b); --icon-bg: rgba(255,146,43,0.14); --icon-color:#ff922b;">
+              <div class="kpi-top"><span class="kpi-label">High-Risk</span><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div></div>
+              <div class="kpi-value" id="kpiHighIssues" style="color:var(--sev-high);">0</div>
+              <div class="kpi-hint">Needs prompt remediation</div>
+            </div>
+          </div>
+
+          <div class="dash-grid">
+            <!-- Security Score Gauge -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Security Score</div>
+                  <div class="card-subtitle">Estimated from latest scan (0–100)</div>
+                </div>
+                <span class="badge badge-secure" id="gaugeRatingBadge">No Scans</span>
+              </div>
+              <div class="gauge-wrap">
+                <svg class="gauge-svg" viewBox="0 0 200 150">
+                  <defs>
+                    <linearGradient id="scoreGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#ff4d6d"/>
+                      <stop offset="50%" stop-color="#ffd43b"/>
+                      <stop offset="100%" stop-color="#00f5a0"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M 24 128 A 76 76 0 1 1 176 128" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="14" stroke-linecap="round"/>
+                  <path id="gaugeArc" d="M 24 128 A 76 76 0 1 1 176 128" fill="none" stroke="url(#scoreGrad)" stroke-width="14" stroke-linecap="round" stroke-dasharray="322" stroke-dashoffset="322" style="transition: stroke-dashoffset 0.8s ease;"/>
+                  <text x="100" y="96" text-anchor="middle" class="gauge-score-text" id="gaugeScoreText">100</text>
+                  <text x="100" y="116" text-anchor="middle" class="gauge-sub-text">SECURITY SCORE</text>
+                </svg>
+                <div class="summary-meta-grid">
+                  <div class="summary-mini"><span>Total Scans</span><strong id="dashTotalScans">0</strong></div>
+                  <div class="summary-mini"><span>Last Target</span><strong id="lastScanTarget">No scans yet</strong></div>
+                </div>
+                <div class="score-disclaimer" id="scoreDisclaimer">
+                  Estimated score based on automated scanner findings only — not a formal security certification.
+                </div>
+              </div>
+            </div>
+
+            <!-- Donut Chart -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>Vulnerability Distribution</div>
+                  <div class="card-subtitle">Cumulative severity breakdown</div>
+                </div>
+              </div>
+              <div class="donut-layout">
+                <svg class="donut-svg" viewBox="0 0 160 160" id="severityDonutSvg">
+                  <circle cx="80" cy="80" r="58" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="20"/>
+                  <text x="80" y="78" text-anchor="middle" fill="#eef4ff" font-size="22" font-weight="800" id="donutTotalText">0</text>
+                  <text x="80" y="96" text-anchor="middle" fill="#647c9e" font-size="9" font-weight="700" letter-spacing="1">FINDINGS</text>
+                </svg>
+                <div class="donut-legend" id="severityLegend"></div>
+              </div>
+            </div>
+
+            <!-- Category Bars -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Top Categories</div>
+                  <div class="card-subtitle">Most frequent secret types</div>
+                </div>
+              </div>
+              <div id="categoryBarsContainer" class="bar-list">
+                <div class="empty-state" style="padding:24px 8px;"><p style="margin:0;">Run a scan to see category statistics.</p></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dash-bottom-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Recent Scan Activity</div>
+                  <div class="card-subtitle">Click any entry to inspect findings</div>
+                </div>
+                <button class="btn btn-ghost btn-sm" id="viewAllHistoryBtn">View All</button>
+              </div>
+              <div class="activity-list" id="recentActivityList">
+                <div class="empty-state" style="padding:24px 12px;"><h4>No recent scans</h4><p>Start a code, folder, or GitHub scan to populate real statistics.</p></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>Findings Trend</div>
+                  <div class="card-subtitle">Last 8 scans</div>
+                </div>
+              </div>
+              <div id="trendChartContainer"><div class="empty-state" style="padding:32px 12px;"><p style="margin:0;">Trend appears after your first scan.</p></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: SCANNER ==================== -->
+        <section class="view-section" id="view-scanner">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Multi-Mode Secrets Scanner</div>
+                <div class="card-subtitle">Paste code (with real-time warnings), upload files/folders, or scan a public GitHub repo</div>
+              </div>
+              <div class="scanner-tabs" role="tablist">
+                <button class="tab-btn active" data-tab="paste">Paste Code</button>
+                <button class="tab-btn" data-tab="upload">Files &amp; Folder</button>
+                <button class="tab-btn" data-tab="github">GitHub Repo</button>
+              </div>
+            </div>
+
+            <!-- Tab A: Paste Code with Real-Time Debounced Scanning -->
+            <div id="tab-paste">
+              <div class="scanner-toolbar">
+                <div class="toolbar-group">
+                  <label class="field-label" for="languageSelect">Language</label>
+                  <select id="languageSelect" class="select-input">
+                    <option value="auto">Auto Detect</option>
+                    <option value="python">Python (.py)</option>
+                    <option value="javascript">JavaScript (.js)</option>
+                    <option value="typescript">TypeScript (.ts)</option>
+                    <option value="java">Java (.java)</option>
+                    <option value="html">HTML (.html)</option>
+                    <option value="json">JSON (.json)</option>
+                    <option value="yaml">YAML (.yml/.yaml)</option>
+                    <option value="env">Environment (.env)</option>
+                    <option value="xml">XML (.xml)</option>
+                    <option value="text">Plain Text (.txt)</option>
+                  </select>
+                  <input type="text" id="snippetNameInput" class="text-input" placeholder="Label e.g. config.py" style="width:175px;" />
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;color:var(--text-secondary);cursor:pointer;">
+                    <input type="checkbox" id="realtimeToggle" checked style="accent-color:var(--neon-green);" />
+                    Live Scan
+                  </label>
+                </div>
+                <div class="toolbar-group">
+                  <button class="btn btn-secondary btn-sm" id="loadSampleBtn">Load Sample</button>
+                  <button class="btn btn-ghost btn-sm" id="clearCodeBtn">Clear</button>
+                </div>
+              </div>
+
+              <div class="realtime-bar" id="realtimeBar">
+                <span id="realtimeMessage">Live Scanner Ready — start typing or paste code to check for secrets instantly.</span>
+                <span class="badge badge-secure" id="realtimeScoreBadge">Score: 100 / 100</span>
+              </div>
+
+              <div class="editor-shell">
+                <div class="editor-gutter" id="editorGutter"><div class="gutter-line">1</div></div>
+                <textarea id="codeInput" class="editor-textarea" spellcheck="false" placeholder="# Paste code here for real-time debounced secret scanning...&#10;# Suspicious lines highlight automatically in the gutter."></textarea>
+              </div>
+
+              <div class="rt-warnings-list" id="realtimeWarningsList"></div>
+
+              <div class="editor-footer">
+                <div class="editor-stats" id="editorStats">Lines: 1  |  Characters: 0</div>
+                <button class="btn btn-primary" id="scanCodeBtn">Run Full Scan &amp; Save Report</button>
+              </div>
+            </div>
+
+            <!-- Tab B: Multi-File & Folder Upload -->
+            <div id="tab-upload" style="display:none;">
+              <input type="file" id="multiFileInput" hidden multiple accept=".py,.js,.jsx,.ts,.tsx,.java,.html,.json,.xml,.yml,.yaml,.txt,.env,.cfg,.ini,.conf" />
+              <input type="file" id="folderInput" hidden webkitdirectory directory multiple />
+              <div class="dropzone" id="dropzone">
+                <div class="dropzone-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+                <h4>Drag &amp; drop multiple source files here</h4>
+                <p>Max 30 files per batch &bull; 2 MB per file &bull; 6 MB total</p>
+                <div class="toolbar-group" style="justify-content:center; margin-bottom:14px;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="browseFilesBtn">Select Files</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="browseFolderBtn">Select Folder</button>
+                </div>
+                <div class="ext-chips">
+                  <span class="ext-chip">.py</span><span class="ext-chip">.js</span><span class="ext-chip">.ts</span>
+                  <span class="ext-chip">.java</span><span class="ext-chip">.html</span><span class="ext-chip">.json</span>
+                  <span class="ext-chip">.xml</span><span class="ext-chip">.yml</span><span class="ext-chip">.yaml</span>
+                  <span class="ext-chip">.env</span><span class="ext-chip">.txt</span>
+                </div>
+              </div>
+
+              <div class="file-queue" id="fileQueue">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                  <strong id="fileQueueCount">0 file(s) queued</strong>
+                  <div class="toolbar-group">
+                    <button class="btn btn-ghost btn-sm" id="clearFilesBtn">Clear All</button>
+                    <button class="btn btn-primary btn-sm" id="scanBatchBtn">Scan Selected Files</button>
+                  </div>
+                </div>
+                <div id="fileQueueItems" style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;"></div>
+              </div>
+
+              <div class="security-note">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <div><strong>Secure Local Processing:</strong> Files are validated by extension, size, and binary safety, never executed, and deleted immediately from temporary storage after analysis.</div>
+              </div>
+            </div>
+
+            <!-- Tab C: Public GitHub Repository Scanner -->
+            <div id="tab-github" style="display:none;">
+              <div class="github-box">
+                <div class="card-title" style="margin-bottom:6px;">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+                  Public GitHub Repository Scanner
+                </div>
+                <p style="font-size:0.84rem;color:var(--text-secondary);">Enter a public GitHub repository URL to fetch permitted source files (up to 25 files, 200 KB each) and scan them locally in memory for accidentally exposed secrets.</p>
+                <div class="github-input-row">
+                  <input type="url" id="githubUrlInput" class="text-input" placeholder="https://github.com/owner/repository" />
+                  <button class="btn btn-primary" id="scanGithubBtn">Scan Public Repository</button>
+                </div>
+              </div>
+              <div class="security-note">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <div><strong>Authorized Public Scope Only:</strong> Strictly validates <code>https://github.com/&lt;owner&gt;/&lt;repo&gt;</code> URLs. Does not scan private repositories or bypass authentication. Complete credentials are never displayed or stored.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 3: SCAN RESULTS ==================== -->
+        <section class="view-section" id="view-results">
+          <div id="resultsEmptyState" class="card empty-state">
+            <div class="empty-state-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+            <h4>No scan results loaded</h4>
+            <p>Run a paste, file/folder, or public GitHub scan—or open a record from Scan History.</p>
+            <button class="btn btn-primary" id="emptyGoScanBtn">Go to Scanner</button>
+          </div>
+
+          <div id="resultsContent" style="display:none;">
+            <div class="results-banner">
+              <div class="results-meta">
+                <div class="res-stat"><span>Target</span><strong id="resTargetName">—</strong></div>
+                <div class="res-stat"><span>Files</span><strong id="resFilesCount">1</strong></div>
+                <div class="res-stat"><span>Lines</span><strong id="resLines">0</strong></div>
+                <div class="res-stat"><span>Findings</span><strong id="resTotalFindings">0</strong></div>
+                <div class="res-stat"><span>Security Score</span><strong id="resSecScore">100 / 100</strong></div>
+                <span class="badge badge-secure" id="resStatusBadge">Excellent</span>
+              </div>
+              <div class="toolbar-group">
+                <button class="btn btn-secondary btn-sm" id="downloadJsonBtn">JSON</button>
+                <button class="btn btn-secondary btn-sm" id="downloadTxtBtn">TXT</button>
+                <button class="btn btn-primary btn-sm" id="downloadPdfBtn">PDF Report</button>
+              </div>
+            </div>
+
+            <div class="score-disclaimer" style="margin-bottom:16px;text-align:left;" id="resScoreDisclaimer">
+              This 0–100 Security Score is an automated estimate based on scanner findings only — not a security certification.
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Detected Vulnerabilities <span class="badge badge-low" id="filteredCountBadge">0 shown</span></div>
+                  <div class="card-subtitle">Click any row to open full details, masked preview, remediation fix, and status tracker</div>
+                </div>
+              </div>
+              <div class="results-controls">
+                <div class="filter-pills" id="severityFilterPills">
+                  <button class="pill-btn active" data-sev="ALL">ALL</button>
+                  <button class="pill-btn" data-sev="CRITICAL">CRITICAL</button>
+                  <button class="pill-btn" data-sev="HIGH">HIGH</button>
+                  <button class="pill-btn" data-sev="MEDIUM">MEDIUM</button>
+                  <button class="pill-btn" data-sev="LOW">LOW</button>
+                </div>
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input type="text" id="findingsSearchInput" class="text-input" placeholder="Search file, type, category..." />
+                </div>
+              </div>
+              <div id="findingsTableWrap" class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>File</th>
+                      <th>Line</th>
+                      <th>Secret Type</th>
+                      <th>Severity</th>
+                      <th>Confidence</th>
+                      <th>Remediation</th>
+                    </tr>
+                  </thead>
+                  <tbody id="findingsTableBody"></tbody>
+                </table>
+              </div>
+              <div id="cleanScanState" class="empty-state" style="display:none;">
+                <div class="empty-state-icon secure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+                <h4>Clean Scan — No Hardcoded Secrets Found!</h4>
+                <p>No credential leaks were detected by the automated rules.</p>
+              </div>
+            </div>
+
+            <div class="card" id="highlightedLinesCard" style="margin-top:18px;display:none;">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Highlighted Affected Lines (Masked Preview)</div>
+                  <div class="card-subtitle">All secret values are masked for safe review</div>
+                </div>
+              </div>
+              <div class="code-highlights" id="highlightedLinesList"></div>
+            </div>
+
+            <div id="skippedFilesNote" class="security-note" style="display:none;"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 4: SECURITY ASSISTANT ==================== -->
+        <section class="view-section" id="view-assistant">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Security Remediation Assistant</div>
+                <div class="card-subtitle">Interactive local guidance connected to your active scan findings</div>
+              </div>
+              <span class="badge badge-status">Rule-Based Local Engine</span>
+            </div>
+
+            <div class="assistant-disclaimer">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span><strong>Transparency Notice:</strong> This assistant runs on a deterministic, curated <strong>rule-based engine</strong> (no external AI/LLM API is connected), keeping 100% of your code and findings local.</span>
+            </div>
+
+            <div class="quick-chips">
+              <button class="pill-btn assistant-chip" data-q="Explain my critical issues">Explain my critical issues</button>
+              <button class="pill-btn assistant-chip" data-q="How do I remove secrets from Git history?">Remove from Git history</button>
+              <button class="pill-btn assistant-chip" data-q="How to secure AWS credentials?">Secure AWS credentials</button>
+              <button class="pill-btn assistant-chip" data-q="Show environment variable examples">Env var examples</button>
+              <button class="pill-btn assistant-chip" data-q="How to fix database credentials?">Fix DB credentials</button>
+              <button class="pill-btn assistant-chip" data-q="How to secure JWT and OAuth tokens?">JWT &amp; OAuth tokens</button>
+            </div>
+
+            <div class="assistant-thread" id="assistantThread">
+              <div class="msg bot">
+                <h4>Hello! I'm your local Rule-Based Security Assistant.</h4>
+                <div class="ans-text">Click a quick topic above or ask a question below. If you have an active scan loaded, I can summarize your detected vulnerabilities, explain why they are dangerous, and recommend fixes and environment variable replacements.</div>
+              </div>
+            </div>
+
+            <div class="assistant-input-row">
+              <input type="text" id="assistantInput" class="text-input" placeholder="Ask about a finding, AWS keys, JWTs, .env setup, or Git history cleanup..." />
+              <button class="btn btn-primary" id="assistantSendBtn">Ask Assistant</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 5: DEVELOPER SECURITY TOOLKIT ==================== -->
+        <section class="view-section" id="view-toolkit">
+          <div class="toolkit-grid">
+            <!-- .gitignore Generator -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>.gitignore Generator</div>
+                  <div class="card-subtitle">Generate secret-safe rules tailored to your stack</div>
+                </div>
+              </div>
+              <div class="stack-checks" id="gitignoreStacks">
+                <label class="stack-check"><input type="checkbox" value="python" checked /> Python</label>
+                <label class="stack-check"><input type="checkbox" value="node" checked /> Node / TS</label>
+                <label class="stack-check"><input type="checkbox" value="java" /> Java</label>
+                <label class="stack-check"><input type="checkbox" value="ide" checked /> IDE / OS</label>
+                <label class="stack-check"><input type="checkbox" value="logs" /> Logs &amp; Reports</label>
+              </div>
+              <div class="env-snippet">
+                <div class="env-snippet-bar">
+                  <span>Generated .gitignore</span>
+                  <div class="toolbar-group">
+                    <button class="btn btn-ghost btn-sm" id="copyGitignoreBtn" style="padding:3px 9px;font-size:0.71rem;">Copy</button>
+                    <button class="btn btn-secondary btn-sm" id="downloadGitignoreBtn" style="padding:3px 9px;font-size:0.71rem;">Download</button>
+                  </div>
+                </div>
+                <pre id="gitignorePreview">Loading...</pre>
+              </div>
+            </div>
+
+            <!-- Secret Remediation Checklist -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Secret Remediation Checklist</div>
+                  <div class="card-subtitle" id="checklistProgressText">0 of 7 completed</div>
+                </div>
+                <button class="btn btn-ghost btn-sm" id="resetChecklistBtn">Reset</button>
+              </div>
+              <div class="bar-track" style="margin-bottom:14px;"><div class="bar-fill" id="checklistBar" style="width:0%"></div></div>
+              <div style="display:flex;flex-direction:column;gap:8px;" id="remediationChecklist"></div>
+            </div>
+
+            <!-- Environment Variable Examples -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Environment Variable Examples</div>
+                  <div class="card-subtitle">Replace hardcoded strings with runtime configuration</div>
+                </div>
+              </div>
+              <div class="env-snippet">
+                <div class="env-snippet-bar"><span>Python (os.getenv)</span><button class="btn btn-ghost btn-sm tk-copy" data-copy='import os&#10;API_KEY = os.getenv("API_KEY")&#10;DATABASE_URL = os.getenv("DATABASE_URL")' style="padding:2px 8px;font-size:0.7rem;">Copy</button></div>
+                <pre>import os
+API_KEY = os.getenv("API_KEY")
+DATABASE_URL = os.getenv("DATABASE_URL")</pre>
+              </div>
+              <div class="env-snippet">
+                <div class="env-snippet-bar"><span>JavaScript / TypeScript</span><button class="btn btn-ghost btn-sm tk-copy" data-copy='const apiKey = process.env.API_KEY ?? "";&#10;if (!apiKey) throw new Error("Missing API_KEY");' style="padding:2px 8px;font-size:0.7rem;">Copy</button></div>
+                <pre>const apiKey = process.env.API_KEY ?? "";
+if (!apiKey) throw new Error("Missing API_KEY");</pre>
+              </div>
+              <div class="env-snippet">
+                <div class="env-snippet-bar"><span>Java</span><button class="btn btn-ghost btn-sm tk-copy" data-copy='String dbUrl = System.getenv("DATABASE_URL");' style="padding:2px 8px;font-size:0.7rem;">Copy</button></div>
+                <pre>String dbUrl = System.getenv("DATABASE_URL");</pre>
+              </div>
+            </div>
+
+            <!-- Secure Coding Guidelines -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Secure Coding Guidelines &amp; Best Practices</div>
+                  <div class="card-subtitle">Core rules to prevent secret leaks</div>
+                </div>
+              </div>
+              <div class="guideline-item"><strong>1. Keep Secrets Out of Source Control</strong><span>Never hardcode passwords, tokens, API keys, or private keys in code, configs, or tests. Commit only <code>.env.example</code> templates with placeholder names.</span></div>
+              <div class="guideline-item"><strong>2. Apply Least Privilege &amp; Rotation</strong><span>Grant tokens the minimum scopes needed, set short expirations, and rotate credentials regularly or immediately after suspected exposure.</span></div>
+              <div class="guideline-item"><strong>3. Keep Sensitive Calls Server-Side</strong><span>Never put secret keys in client-side JS, HTML, or mobile bundles — proxy requests through a secured backend API.</span></div>
+              <div class="guideline-item"><strong>4. Use Pre-Commit Scanning &amp; Vaults</strong><span>Integrate secret scanning into local Git hooks and CI/CD, and store production secrets in a dedicated vault (Vault, AWS Secrets Manager, Azure Key Vault).</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 6: HISTORY ==================== -->
+        <section class="view-section" id="view-history">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Scan History</div>
+                <div class="card-subtitle">Sanitized metadata and masked findings only — never raw secrets</div>
+              </div>
+              <button class="btn btn-danger btn-sm" id="clearHistoryBtn">Clear History</button>
+            </div>
+            <div class="table-wrap" id="historyTableWrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Target</th>
+                    <th>Source</th>
+                    <th>Files</th>
+                    <th>Findings</th>
+                    <th>Score</th>
+                    <th>Timestamp (UTC)</th>
+                    <th style="text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="historyTableBody"></tbody>
+              </table>
+            </div>
+            <div id="historyEmptyState" class="empty-state" style="display:none;">
+              <h4>No scan history yet</h4>
+              <p>Completed scans appear here so you can reopen results or download JSON, TXT, or PDF reports.</p>
+              <button class="btn btn-primary" id="historyStartScanBtn">Start First Scan</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== VULNERABILITY DETAIL MODAL ==================== -->
+  <div class="modal-backdrop" id="vulnDetailModal">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+        <div>
+          <span class="badge badge-critical" id="vdSeverity">CRITICAL</span>
+          <h3 id="vdTitle" style="margin-top:8px;">Vulnerability Detail</h3>
+          <p id="vdLocation" style="font-size:0.8rem;color:var(--text-muted);font-family:var(--font-mono);margin-top:2px;"></p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="vdCloseBtn">Close</button>
+      </div>
+
+      <div class="modal-grid">
+        <div class="detail-block"><h5>Category</h5><p id="vdCategory">—</p></div>
+        <div class="detail-block"><h5>Confidence</h5><p id="vdConfidence">—</p></div>
+        <div class="detail-block"><h5>Masked Secret Preview</h5><p><span class="masked-chip" id="vdMasked">—</span></p></div>
+        <div class="detail-block">
+          <h5>Remediation Status</h5>
+          <select id="vdRemediationSelect" class="select-input" style="width:100%;margin-top:2px;">
+            <option value="Open">Open</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Accepted Risk">Accepted Risk</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="detail-block danger" style="margin-bottom:10px;"><h5>Why It Is Dangerous</h5><p id="vdWhy">—</p></div>
+      <div class="detail-block fix" style="margin-bottom:10px;"><h5>Recommended Fix</h5><p id="vdFix">—</p></div>
+      <div class="detail-block" style="margin-bottom:10px;"><h5>Removal Steps</h5><p id="vdRemoval">—</p></div>
+      <div class="detail-block rotate" style="margin-bottom:10px;"><h5>Rotation Advice</h5><p id="vdRotation">—</p></div>
+
+      <div class="env-snippet">
+        <div class="env-snippet-bar">
+          <span>Environment Variable Replacement</span>
+          <button class="btn btn-ghost btn-sm" id="vdCopyEnvBtn" style="padding:2px 8px;font-size:0.7rem;">Copy</button>
+        </div>
+        <pre id="vdEnvExample"></pre>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="vdAskAssistantBtn">Ask Security Assistant</button>
+        <button class="btn btn-primary" id="vdDoneBtn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCANNING OVERLAY ==================== -->
+  <div class="scan-overlay" id="scanOverlay">
+    <div class="scan-modal">
+      <div class="radar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+      <h3 id="scanOverlayTitle">Scanning...</h3>
+      <p id="scanOverlaySubtitle" style="font-size:0.83rem;color:var(--text-muted);">Running regex rules, entropy scoring &amp; false-positive filters</p>
+      <div class="progress-track"><div class="progress-fill" id="scanProgressFill"></div></div>
+      <div id="scanProgressPct" style="font-family:var(--font-mono);font-size:0.78rem;color:var(--neon-green);">0%</div>
+    </div>
+  </div>
+
+  <!-- ==================== CLEAR HISTORY MODAL ==================== -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal-box danger">
+      <h3>Clear Scan History?</h3>
+      <p style="font-size:0.85rem;color:var(--text-secondary);margin:8px 0 18px;">This permanently deletes stored scan records and generated JSON/TXT/PDF reports from disk.</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="cancelClearBtn">Cancel</button>
+        <button class="btn btn-danger" id="confirmClearBtn">Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const ALLOWED_EXTENSIONS = [
+        ".py", ".js", ".jsx", ".ts", ".tsx", ".java", ".html",
+        ".json", ".xml", ".yml", ".yaml", ".txt", ".env",
+        ".cfg", ".ini", ".conf",
+      ];
+      const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024;
+      const MAX_BATCH_FILES = 30;
+      const CHECKLIST_KEY = "secret_scan_remediation_checklist_v2";
+      const CHECKLIST_ITEMS = [
+        "Revoke and rotate every exposed API key, token, or password immediately",
+        "Remove hardcoded secrets from source code and config files",
+        "Replace credentials with environment variable lookups or a secret manager",
+        "Add .env, *.pem, *.key, and credentials files to .gitignore",
+        "Scrub leaked credentials from Git history using git-filter-repo or BFG",
+        "Audit cloud/database/Git logs for unauthorized access during exposure",
+        "Enable pre-commit secret scanning before pushing future commits",
+      ];
+
+      const VIEW_META = {
+        dashboard: { title: "Security Dashboard", subtitle: "Overview of repositories, files, vulnerabilities & estimated security score" },
+        scanner: { title: "Code & Repo Scanner", subtitle: "Real-time paste scanning, multi-file/folder upload & public GitHub scanning" },
+        results: { title: "Scan Results", subtitle: "Interactive findings table, remediation tracking & JSON/TXT/PDF exports" },
+        assistant: { title: "Security Assistant", subtitle: "Deterministic rule-based local assistant for vulnerability explanations & fixes" },
+        toolkit: { title: "Developer Security Toolkit", subtitle: "Guidelines, env-var templates, .gitignore generator & remediation checklist" },
+        history: { title: "Scan History", subtitle: "Previous sanitized scan records and downloadable reports" },
+      };
+
+      const state = {
+        currentScan: null,
+        activeFinding: null,
+        selectedSeverity: "ALL",
+        searchQuery: "",
+        queuedFiles: [],
+        flaggedLines: new Set(),
+        debounceTimer: null,
+        progressTimer: null,
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function escapeHtml(v) {
+        return String(v ?? "")
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+
+      function formatBytes(b) {
+        const n = Number(b) || 0;
+        if (n < 1024) return `${n} B`;
+        if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+        return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function formatTs(iso) { return iso ? String(iso).replace("T", " ").replace("Z", "") : "—"; }
+
+      function sevBadge(sev) {
+        const s = String(sev || "").toUpperCase();
+        if (s.includes("CRITICAL") || s === "POOR") return "badge-critical";
+        if (s.includes("HIGH")) return "badge-high";
+        if (s.includes("MOD") || s.includes("MED")) return "badge-medium";
+        if (s.includes("LOW") || s === "GOOD") return "badge-low";
+        return "badge-secure";
+      }
+
+      function toneClass(sev) {
+        const s = String(sev || "").toUpperCase();
+        if (s.includes("CRITICAL")) return "critical";
+        if (s.includes("HIGH")) return "high";
+        if (s.includes("MOD") || s.includes("MED")) return "medium";
+        if (s.includes("LOW")) return "low";
+        return "";
+      }
+
+      function extractExt(name) {
+        const lower = String(name || "").trim().toLowerCase();
+        if (lower === ".env" || lower.endsWith(".env")) return ".env";
+        const idx = lower.lastIndexOf(".");
+        return idx >= 0 ? lower.slice(idx) : "";
+      }
+
+      function showToast(msg, type = "info") {
+        const t = document.createElement("div");
+        t.className = `toast ${type}`;
+        t.innerHTML = `<span class="toast-dot"></span><div>${escapeHtml(msg)}</div>`;
+        $("toastContainer").appendChild(t);
+        setTimeout(() => { t.style.opacity = "0"; setTimeout(() => t.remove(), 250); }, 3600);
+      }
+
+      function switchView(name) {
+        if (!VIEW_META[name]) return;
+        document.querySelectorAll(".view-section").forEach((s) => s.classList.toggle("active", s.id === `view-${name}`));
+        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
+        $("topbarTitle").textContent = VIEW_META[name].title;
+        $("topbarSubtitle").textContent = VIEW_META[name].subtitle;
+        $("sidebar").classList.remove("open");
+        $("sidebarBackdrop").classList.remove("show");
+        if (name === "dashboard") loadDashboard();
+        if (name === "history") loadHistory();
+        if (name === "toolkit") refreshGitignore();
+      }
+
+      function startOverlay(title, subtitle) {
+        $("scanOverlayTitle").textContent = title;
+        $("scanOverlaySubtitle").textContent = subtitle;
+        $("scanProgressFill").style.width = "10%";
+        $("scanProgressPct").textContent = "10%";
+        $("scanOverlay").classList.add("show");
+        let pct = 10;
+        clearInterval(state.progressTimer);
+        state.progressTimer = setInterval(() => {
+          if (pct < 88) {
+            pct = Math.min(88, Math.round(pct + Math.random() * 14 + 4));
+            $("scanProgressFill").style.width = `${pct}%`;
+            $("scanProgressPct").textContent = `${pct}%`;
+          }
+        }, 160);
+      }
+      function stopOverlay() {
+        return new Promise((resolve) => {
+          clearInterval(state.progressTimer);
+          $("scanProgressFill").style.width = "100%";
+          $("scanProgressPct").textContent = "100%";
+          setTimeout(() => { $("scanOverlay").classList.remove("show"); resolve(); }, 220);
+        });
+      }
+
+      function animateCounter(el, target) {
+        const end = Number(target) || 0;
+        const start = Number(el.dataset.val || 0);
+        el.dataset.val = String(end);
+        if (start === end) { el.textContent = String(end); return; }
+        const t0 = performance.now();
+        const step = (now) => {
+          const p = Math.min(1, (now - t0) / 380);
+          el.textContent = String(Math.round(start + (end - start) * (1 - Math.pow(1 - p, 3))));
+          if (p < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }
+
+      /* ---------------- Dashboard ---------------- */
+      function renderDonut(sev) {
+        const svg = $("severityDonutSvg");
+        svg.querySelectorAll(".seg").forEach((n) => n.remove());
+        const segs = [
+          { label: "Critical", color: "#ff4d6d", val: sev.CRITICAL || 0 },
+          { label: "High", color: "#ff922b", val: sev.HIGH || 0 },
+          { label: "Medium", color: "#ffd43b", val: sev.MEDIUM || 0 },
+          { label: "Low", color: "#38bdf8", val: sev.LOW || 0 },
+        ];
+        const total = segs.reduce((a, b) => a + b.val, 0);
+        const circ = 2 * Math.PI * 58;
+        let off = 0;
+        if (total > 0) {
+          segs.forEach((s) => {
+            if (!s.val) return;
+            const len = (s.val / total) * circ;
+            const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            c.setAttribute("class", "seg");
+            c.setAttribute("cx", "80"); c.setAttribute("cy", "80"); c.setAttribute("r", "58");
+            c.setAttribute("fill", "none"); c.setAttribute("stroke", s.color); c.setAttribute("stroke-width", "20");
+            c.setAttribute("stroke-dasharray", `${Math.max(2, len - 2)} ${circ}`);
+            c.setAttribute("stroke-dashoffset", String(-off));
+            c.setAttribute("transform", "rotate(-90 80 80)");
+            svg.insertBefore(c, $("donutTotalText"));
+            off += len;
+          });
+        }
+        $("donutTotalText").textContent = String(total);
+        $("severityLegend").innerHTML = segs.map((s) =>
+          `<div class="legend-row"><span class="legend-label"><span class="dot" style="background:${s.color}"></span>${s.label}</span><strong>${s.val}</strong></div>`
+        ).join("");
+      }
+
+      async function loadDashboard() {
+        try {
+          const data = await (await fetch("/api/dashboard")).json();
+          animateCounter($("kpiTotalRepos"), data.total_repositories || 0);
+          animateCounter($("kpiFilesScanned"), data.total_files_scanned ?? data.files_scanned ?? 0);
+          animateCounter($("kpiTotalVulns"), data.total_vulnerabilities ?? data.secrets_detected ?? 0);
+          animateCounter($("kpiCriticalIssues"), data.critical_issues || 0);
+          animateCounter($("kpiHighIssues"), data.high_issues || 0);
+          $("dashTotalScans").textContent = String(data.total_scans || 0);
+          $("lastScanTarget").textContent = data.last_scan ? data.last_scan.target_name : "No scans yet";
+
+          const tone = toneClass(data.security_status);
+          $("globalStatusChip").className = `status-chip ${tone}`.trim();
+          $("globalStatusDot").className = `pulse-dot ${tone}`.trim();
+          $("globalStatusText").textContent = data.security_status || "READY";
+
+          const score = Number(data.security_score ?? 100);
+          $("gaugeArc").setAttribute("stroke-dashoffset", String(322 - (score / 100) * 322));
+          $("gaugeScoreText").textContent = String(score);
+          const gb = $("gaugeRatingBadge");
+          gb.textContent = data.security_rating || "No Scans";
+          gb.className = `badge ${sevBadge(data.security_rating)}`;
+          if (data.security_score_disclaimer) $("scoreDisclaimer").textContent = data.security_score_disclaimer;
+
+          renderDonut(data.severity_distribution || {});
+
+          const catEntries = Object.entries(data.category_distribution || {});
+          const catBox = $("categoryBarsContainer");
+          if (!catEntries.length) {
+            catBox.innerHTML = `<div class="empty-state" style="padding:24px 8px;"><p style="margin:0;">Run a scan to see category statistics.</p></div>`;
+          } else {
+            const maxC = Math.max(...catEntries.map((e) => e[1]), 1);
+            catBox.innerHTML = catEntries.slice(0, 6).map(([k, v]) => `
+              <div><div class="bar-item-top"><span>${escapeHtml(k)}</span><strong>${v}</strong></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${Math.max(6, Math.round((v / maxC) * 100))}%"></div></div></div>
+            `).join("");
+          }
+
+          const trend = data.recent_trend || [];
+          const tBox = $("trendChartContainer");
+          if (!trend.length) {
+            tBox.innerHTML = `<div class="empty-state" style="padding:32px 12px;"><p style="margin:0;">Trend appears after your first scan.</p></div>`;
+          } else {
+            const maxF = Math.max(...trend.map((t) => t.findings), 1);
+            tBox.innerHTML = `<div class="trend-bars">${trend.map((t) => `
+              <div class="trend-col" title="${escapeHtml(t.label)}: ${t.findings} findings, Score ${t.security_score}/100">
+                <span class="trend-value">${t.findings}</span>
+                <div class="trend-bar ${t.critical > 0 ? "has-crit" : ""}" style="height:${t.findings ? Math.max(12, Math.round((t.findings / maxF) * 100)) : 5}%"></div>
+                <span class="trend-label">${escapeHtml(t.label)}</span>
+              </div>`).join("")}</div>`;
+          }
+
+          const act = data.recent_activity || [];
+          const aBox = $("recentActivityList");
+          if (!act.length) {
+            aBox.innerHTML = `<div class="empty-state" style="padding:24px 12px;"><h4>No recent scans</h4><p>Start a code, folder, or GitHub scan to populate real statistics.</p></div>`;
+          } else {
+            aBox.innerHTML = act.slice(0, 6).map((item) => `
+              <div class="activity-item" data-id="${escapeHtml(item.scan_id)}">
+                <div class="activity-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
+                <div class="activity-main">
+                  <div class="activity-name">${escapeHtml(item.target_name)}</div>
+                  <div class="activity-meta">${escapeHtml(String(item.source_type || "").toUpperCase())} &bull; ${item.total_findings} finding(s) &bull; Score ${item.security_score}/100</div>
+                </div>
+                <span class="badge ${sevBadge(item.security_rating)}">${escapeHtml(item.security_rating)}</span>
+              </div>`).join("");
+            aBox.querySelectorAll(".activity-item").forEach((el) => el.addEventListener("click", () => openScan(el.dataset.id)));
+          }
+        } catch {
+          showToast("Failed to refresh dashboard metrics.", "error");
+        }
+      }
+
+      /* ---------------- Editor & Real-Time Debounced Scanning ---------------- */
+      function renderGutter() {
+        const val = $("codeInput").value;
+        const count = val ? val.split("\n").length : 1;
+        const html = [];
+        for (let i = 1; i <= count; i++) {
+          html.push(`<div class="gutter-line${state.flaggedLines.has(i) ? " flagged" : ""}">${i}</div>`);
+        }
+        $("editorGutter").innerHTML = html.join("");
+        $("editorStats").textContent = `Lines: ${count.toLocaleString()}  |  Characters: ${val.length.toLocaleString()}  |  Flagged Lines: ${state.flaggedLines.size}`;
+      }
+
+      function scheduleRealtimeScan() {
+        if (!$("realtimeToggle").checked) return;
+        clearTimeout(state.debounceTimer);
+        state.debounceTimer = setTimeout(async () => {
+          const code = $("codeInput").value;
+          if (!code.trim()) {
+            state.flaggedLines = new Set();
+            renderGutter();
+            $("realtimeBar").className = "realtime-bar";
+            $("realtimeMessage").textContent = "Live Scanner Ready — start typing or paste code to check for secrets instantly.";
+            $("realtimeScoreBadge").textContent = "Score: 100 / 100";
+            $("realtimeScoreBadge").className = "badge badge-secure";
+            $("realtimeWarningsList").classList.remove("show");
+            return;
+          }
+          try {
+            const res = await fetch("/api/scan/realtime", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ code, language: $("languageSelect").value }),
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            state.flaggedLines = new Set(data.suspicious_lines || []);
+            renderGutter();
+
+            const bar = $("realtimeBar");
+            const badge = $("realtimeScoreBadge");
+            badge.textContent = `Score: ${data.security_score}/100 (${data.security_rating})`;
+            badge.className = `badge ${sevBadge(data.security_rating)}`;
+
+            if (data.total_findings === 0) {
+              bar.className = "realtime-bar";
+              $("realtimeMessage").textContent = "Live Scan: No potential secrets detected so far.";
+              $("realtimeWarningsList").classList.remove("show");
+            } else {
+              bar.className = `realtime-bar ${data.severity_counts.CRITICAL > 0 ? "crit" : "warn"}`;
+              $("realtimeMessage").textContent = `Live Alert: ${data.total_findings} potential secret(s) detected (${data.severity_counts.CRITICAL} critical).`;
+              const list = $("realtimeWarningsList");
+              list.innerHTML = (data.warnings || []).slice(0, 6).map((w) => `
+                <div class="rt-warning-item">
+                  <span class="badge ${sevBadge(w.severity)}">${escapeHtml(w.severity)}</span>
+                  <span>${escapeHtml(w.message)}</span>
+                  <span class="masked-chip">${escapeHtml(w.masked_preview)}</span>
+                </div>`).join("");
+              list.classList.add("show");
+            }
+          } catch {
+            // Silent fail for live typing scan to avoid distracting toasts
+          }
+        }, 450);
+      }
+
+      /* ---------------- Multi-File / Folder Queue ---------------- */
+      function addFilesToQueue(fileList) {
+        for (const file of Array.from(fileList || [])) {
+          if (state.queuedFiles.length >= MAX_BATCH_FILES) {
+            showToast(`Queue limit reached (max ${MAX_BATCH_FILES} files).`, "error");
+            break;
+          }
+          const ext = extractExt(file.name);
+          if (!ALLOWED_EXTENSIONS.includes(ext)) continue;
+          if (file.size === 0 || file.size > MAX_FILE_SIZE_BYTES) continue;
+          const key = (file.webkitRelativePath || file.name) + ":" + file.size;
+          if (!state.queuedFiles.some((q) => q.key === key)) {
+            state.queuedFiles.push({ key, file, display: file.webkitRelativePath || file.name });
+          }
+        }
+        renderFileQueue();
+        if (!state.queuedFiles.length) showToast("No valid supported source files found in selection.", "error");
+      }
+
+      function renderFileQueue() {
+        const box = $("fileQueue");
+        if (!state.queuedFiles.length) { box.classList.remove("show"); return; }
+        box.classList.add("show");
+        $("fileQueueCount").textContent = `${state.queuedFiles.length} file(s) queued`;
+        $("fileQueueItems").innerHTML = state.queuedFiles.map((q, idx) => `
+          <div class="file-queue-item">
+            <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(q.display)}</strong>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+              <span>${formatBytes(q.file.size)}</span>
+              <button class="btn btn-ghost btn-sm remove-q" data-idx="${idx}" style="padding:2px 7px;font-size:0.7rem;">✕</button>
+            </div>
+          </div>`).join("");
+        $("fileQueueItems").querySelectorAll(".remove-q").forEach((b) =>
+          b.addEventListener("click", () => { state.queuedFiles.splice(Number(b.dataset.idx), 1); renderFileQueue(); })
+        );
+      }
+
+      /* ---------------- Scan Actions ---------------- */
+      async function runCodeScan() {
+        const code = $("codeInput").value;
+        if (!code.trim()) { showToast("Please paste source code first.", "error"); return; }
+        startOverlay("Scanning Source Code...", "Running regex detection, entropy analysis & masking");
+        try {
+          const res = await fetch("/api/scan/code", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code, language: $("languageSelect").value, filename: $("snippetNameInput").value.trim() }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Scan failed.");
+          await stopOverlay();
+          renderResults(data);
+          switchView("results");
+          loadDashboard();
+          showToast(`Scan complete: ${data.total_findings} finding(s), Score ${data.security_score}/100.`, data.total_findings ? "info" : "success");
+        } catch (err) {
+          await stopOverlay();
+          showToast(err.message, "error");
+        }
+      }
+
+      async function runBatchScan() {
+        if (!state.queuedFiles.length) { showToast("Queue at least one supported file.", "error"); return; }
+        const fd = new FormData();
+        state.queuedFiles.forEach((q) => fd.append("files", q.file, q.display));
+        startOverlay(`Scanning ${state.queuedFiles.length} File(s)...`, "Validating securely & analyzing locally without execution");
+        try {
+          const res = await fetch("/api/scan/batch", { method: "POST", body: fd });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Batch scan failed.");
+          await stopOverlay();
+          state.queuedFiles = [];
+          renderFileQueue();
+          renderResults(data);
+          switchView("results");
+          loadDashboard();
+          showToast(`Scanned ${data.files_count} file(s): ${data.total_findings} finding(s). Temp files deleted.`, "success");
+        } catch (err) {
+          await stopOverlay();
+          showToast(err.message, "error");
+        }
+      }
+
+      async function runGithubScan() {
+        const url = $("githubUrlInput").value.trim();
+        if (!/^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(\.git)?\/?$/.test(url)) {
+          showToast("Enter a valid public GitHub URL: https://github.com/owner/repo", "error");
+          return;
+        }
+        startOverlay("Scanning Public GitHub Repository...", "Fetching permitted source files & analyzing locally in memory");
+        try {
+          const res = await fetch("/api/scan/github", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ repo_url: url }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "GitHub scan failed.");
+          await stopOverlay();
+          renderResults(data);
+          switchView("results");
+          loadDashboard();
+          showToast(`Scanned ${data.target_name} (${data.files_count} files): ${data.total_findings} finding(s).`, "success");
+        } catch (err) {
+          await stopOverlay();
+          showToast(err.message, "error");
+        }
+      }
+
+      async function openScan(id) {
+        try {
+          const res = await fetch(`/api/history/${encodeURIComponent(id)}`);
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Not found.");
+          renderResults(data);
+          switchView("results");
+        } catch (err) { showToast(err.message, "error"); }
+      }
+
+      /* ---------------- Results & Vulnerability Detail Modal ---------------- */
+      function renderResults(rec) {
+        state.currentScan = rec;
+        state.selectedSeverity = "ALL";
+        state.searchQuery = "";
+        $("findingsSearchInput").value = "";
+        document.querySelectorAll("#severityFilterPills .pill-btn").forEach((b) => b.classList.toggle("active", b.dataset.sev === "ALL"));
+        $("resultsEmptyState").style.display = "none";
+        $("resultsContent").style.display = "block";
+
+        const badge = $("resultsNavBadge");
+        if (rec.total_findings > 0) { badge.textContent = String(rec.total_findings); badge.classList.add("show"); }
+        else { badge.classList.remove("show"); }
+
+        $("resTargetName").textContent = rec.target_name || "snippet";
+        $("resFilesCount").textContent = String(rec.files_count || 1);
+        $("resLines").textContent = Number(rec.lines_scanned || 0).toLocaleString();
+        $("resTotalFindings").textContent = String(rec.total_findings || 0);
+        $("resSecScore").textContent = `${rec.security_score ?? (100 - (rec.risk_score || 0))} / 100`;
+        const sb = $("resStatusBadge");
+        sb.textContent = rec.security_rating || rec.security_status || "Excellent";
+        sb.className = `badge ${sevBadge(rec.security_rating || rec.security_status)}`;
+        if (rec.security_score_disclaimer) $("resScoreDisclaimer").textContent = rec.security_score_disclaimer;
+
+        renderFindingsTable();
+        const hlCard = $("highlightedLinesCard");
+        const hls = rec.highlighted_lines || [];
+        if (!hls.length) hlCard.style.display = "none";
+        else {
+          hlCard.style.display = "block";
+          $("highlightedLinesList").innerHTML = hls.slice(0, 50).map((h) => `
+            <div class="code-line-card ${toneClass(h.severity)}">
+              <div class="code-ln">${escapeHtml((h.filename || rec.target_name || "").split("/").pop())}:${h.line_number}</div>
+              <div class="code-text">${escapeHtml(h.masked_code)}</div>
+            </div>`).join("");
+        }
+
+        const skipBox = $("skippedFilesNote");
+        if (rec.skipped_files && rec.skipped_files.length) {
+          skipBox.style.display = "flex";
+          skipBox.innerHTML = `<div><strong>Skipped files (${rec.skipped_files.length}):</strong> ${escapeHtml(rec.skipped_files.slice(0, 8).join(", "))}</div>`;
+        } else skipBox.style.display = "none";
+      }
+
+      function renderFindingsTable() {
+        const rec = state.currentScan;
+        if (!rec) return;
+        const all = rec.findings || [];
+        const q = state.searchQuery.trim().toLowerCase();
+        const filtered = all.filter((f) => {
+          if (state.selectedSeverity !== "ALL" && String(f.severity).toUpperCase() !== state.selectedSeverity) return false;
+          if (q && !`${f.filename} ${f.secret_type} ${f.category} ${f.severity} ${f.remediation_status}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+        $("filteredCountBadge").textContent = `${filtered.length} of ${all.length} shown`;
+
+        if (!all.length || !filtered.length) {
+          $("findingsTableWrap").style.display = "none";
+          $("cleanScanState").style.display = "block";
+          $("cleanScanState").querySelector("h4").textContent = !all.length ? "Clean Scan — No Hardcoded Secrets Found!" : "No matching findings";
+          return;
+        }
+        $("findingsTableWrap").style.display = "block";
+        $("cleanScanState").style.display = "none";
+        $("findingsTableBody").innerHTML = filtered.map((f) => `
+          <tr class="finding-row" data-fid="${escapeHtml(f.id)}">
+            <td style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text-secondary);">${escapeHtml(f.filename || rec.target_name || "snippet")}</td>
+            <td><span class="line-pill">${f.line_number}</span></td>
+            <td><strong>${escapeHtml(f.secret_type)}</strong><br/><span class="masked-chip">${escapeHtml(f.masked_preview)}</span></td>
+            <td><span class="badge ${sevBadge(f.severity)}">${escapeHtml(f.severity)}</span></td>
+            <td><div class="conf-meter"><div class="conf-track"><div class="conf-fill" style="width:${Number(f.confidence_score) || 0}%"></div></div><span style="font-size:0.78rem;">${f.confidence_score}%</span></div></td>
+            <td><span class="badge badge-status">${escapeHtml(f.remediation_status || "Open")}</span></td>
+          </tr>`).join("");
+
+        $("findingsTableBody").querySelectorAll(".finding-row").forEach((tr) =>
+          tr.addEventListener("click", () => openVulnDetail(tr.dataset.fid))
+        );
+      }
+
+      function openVulnDetail(fid) {
+        const f = (state.currentScan?.findings || []).find((x) => x.id === fid);
+        if (!f) return;
+        state.activeFinding = f;
+        const r = f.recommendations || {};
+        $("vdSeverity").textContent = f.severity;
+        $("vdSeverity").className = `badge ${sevBadge(f.severity)}`;
+        $("vdTitle").textContent = f.secret_type;
+        $("vdLocation").textContent = `${f.filename || state.currentScan.target_name}  •  Line ${f.line_number}  •  ID ${f.id}`;
+        $("vdCategory").textContent = f.category;
+        $("vdConfidence").textContent = `${f.confidence} (${f.confidence_score}%)  •  Entropy: ${f.entropy}`;
+        $("vdMasked").textContent = f.masked_preview;
+        $("vdRemediationSelect").value = f.remediation_status || "Open";
+        $("vdWhy").textContent = r.why_dangerous || "";
+        $("vdFix").textContent = r.solution || "";
+        $("vdRemoval").textContent = r.removal_steps || "";
+        $("vdRotation").textContent = r.rotation_advice || "";
+        $("vdEnvExample").textContent = r.env_var_example || "";
+        $("vulnDetailModal").classList.add("show");
+      }
+
+      async function saveRemediationStatus() {
+        if (!state.currentScan || !state.activeFinding) return;
+        const newStatus = $("vdRemediationSelect").value;
+        try {
+          const res = await fetch(`/api/history/${encodeURIComponent(state.currentScan.scan_id)}/finding/${encodeURIComponent(state.activeFinding.id)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ remediation_status: newStatus }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Could not update status.");
+          state.activeFinding.remediation_status = newStatus;
+          renderFindingsTable();
+          showToast(`Marked ${state.activeFinding.id} as "${newStatus}".`, "success");
+        } catch (err) { showToast(err.message, "error"); }
+      }
+
+      /* ---------------- Reports ---------------- */
+      function downloadReport(scanId, fmt) {
+        if (!scanId) return;
+        const a = document.createElement("a");
+        a.href = `/api/report/${encodeURIComponent(scanId)}/${encodeURIComponent(fmt)}`;
+        a.download = `secret_scan_report_${scanId}.${fmt}`;
+        document.body.appendChild(a); a.click(); a.remove();
+        showToast(`Downloading sanitized ${fmt.toUpperCase()} report.`, "success");
+      }
+
+      /* ---------------- Rule-Based Security Assistant ---------------- */
+      async function askAssistant(question, findingId = "") {
+        const q = (question || $("assistantInput").value).trim();
+        if (!q) return;
+        $("assistantInput").value = "";
+        const thread = $("assistantThread");
+        thread.innerHTML += `<div class="msg user">${escapeHtml(q)}</div>`;
+        thread.scrollTop = thread.scrollHeight;
+        try {
+          const res = await fetch("/api/assistant", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              question: q,
+              scan_id: state.currentScan?.scan_id || "",
+              finding_id: findingId,
+              language: state.currentScan?.language || "python",
+            }),
+          });
+          const data = await res.json();
+          const codeHtml = data.code_example
+            ? `<div class="env-snippet"><div class="env-snippet-bar"><span>Recommended Pattern</span></div><pre>${escapeHtml(data.code_example)}</pre></div>`
+            : "";
+          thread.innerHTML += `<div class="msg bot"><h4>${escapeHtml(data.title)}</h4><div class="ans-text">${escapeHtml(data.answer)}</div>${codeHtml}</div>`;
+          thread.scrollTop = thread.scrollHeight;
+        } catch {
+          showToast("Assistant endpoint failed.", "error");
+        }
+      }
+
+      /* ---------------- Developer Security Toolkit ---------------- */
+      async function refreshGitignore() {
+        const stacks = Array.from(document.querySelectorAll("#gitignoreStacks input:checked")).map((i) => i.value);
+        try {
+          const res = await fetch(`/api/toolkit/gitignore?stacks=${encodeURIComponent(stacks.join(","))}`);
+          const data = await res.json();
+          $("gitignorePreview").textContent = data.content || "";
+        } catch { $("gitignorePreview").textContent = "Failed to generate .gitignore"; }
+      }
+
+      function renderChecklist() {
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem(CHECKLIST_KEY) || "{}"); } catch {}
+        const doneCount = CHECKLIST_ITEMS.filter((_, i) => saved[i]).length;
+        $("checklistProgressText").textContent = `${doneCount} of ${CHECKLIST_ITEMS.length} completed`;
+        $("checklistBar").style.width = `${Math.round((doneCount / CHECKLIST_ITEMS.length) * 100)}%`;
+        $("remediationChecklist").innerHTML = CHECKLIST_ITEMS.map((txt, i) => `
+          <label class="checklist-item ${saved[i] ? "done" : ""}">
+            <input type="checkbox" data-i="${i}" ${saved[i] ? "checked" : ""} />
+            <span>${escapeHtml(txt)}</span>
+          </label>`).join("");
+        $("remediationChecklist").querySelectorAll("input").forEach((cb) => {
+          cb.addEventListener("change", () => {
+            saved[cb.dataset.i] = cb.checked;
+            localStorage.setItem(CHECKLIST_KEY, JSON.stringify(saved));
+            renderChecklist();
+          });
+        });
+      }
+
+      /* ---------------- History ---------------- */
+      async function loadHistory() {
+        try {
+          const data = await (await fetch("/api/history")).json();
+          const rows = data.history || [];
+          if (!rows.length) { $("historyTableWrap").style.display = "none"; $("historyEmptyState").style.display = "block"; return; }
+          $("historyTableWrap").style.display = "block"; $("historyEmptyState").style.display = "none";
+          $("historyTableBody").innerHTML = rows.map((r) => `
+            <tr>
+              <td><strong>${escapeHtml(r.target_name)}</strong></td>
+              <td><span class="badge badge-src ${escapeHtml(r.source_type)}">${escapeHtml(r.source_type)}</span></td>
+              <td>${r.files_count || 1}</td>
+              <td><strong>${r.total_findings}</strong></td>
+              <td><span class="badge ${sevBadge(r.security_rating)}">${r.security_score}/100</span></td>
+              <td style="font-family:var(--font-mono);font-size:0.76rem;color:var(--text-muted);">${formatTs(r.timestamp)}</td>
+              <td style="text-align:right;white-space:nowrap;">
+                <button class="btn btn-secondary btn-sm h-open" data-id="${escapeHtml(r.scan_id)}">View</button>
+                <button class="btn btn-ghost btn-sm h-dl" data-id="${escapeHtml(r.scan_id)}" data-fmt="json">JSON</button>
+                <button class="btn btn-ghost btn-sm h-dl" data-id="${escapeHtml(r.scan_id)}" data-fmt="txt">TXT</button>
+                <button class="btn btn-ghost btn-sm h-dl" data-id="${escapeHtml(r.scan_id)}" data-fmt="pdf">PDF</button>
+                <button class="btn btn-danger btn-sm h-del" data-id="${escapeHtml(r.scan_id)}">Del</button>
+              </td>
+            </tr>`).join("");
+          $("historyTableBody").querySelectorAll(".h-open").forEach((b) => b.addEventListener("click", () => openScan(b.dataset.id)));
+          $("historyTableBody").querySelectorAll(".h-dl").forEach((b) => b.addEventListener("click", () => downloadReport(b.dataset.id, b.dataset.fmt)));
+          $("historyTableBody").querySelectorAll(".h-del").forEach((b) => b.addEventListener("click", async () => {
+            await fetch(`/api/history/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" });
+            showToast("Scan deleted.", "success"); loadHistory(); loadDashboard();
+          }));
+        } catch { showToast("Could not load history.", "error"); }
+      }
+
+      /* ---------------- Event Wiring ---------------- */
+      function init() {
+        document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
+        $("mobileMenuBtn").addEventListener("click", () => { $("sidebar").classList.toggle("open"); $("sidebarBackdrop").classList.toggle("show"); });
+        $("sidebarBackdrop").addEventListener("click", () => { $("sidebar").classList.remove("open"); $("sidebarBackdrop").classList.remove("show"); });
+        $("quickScanBtn").addEventListener("click", () => switchView("scanner"));
+        $("heroStartScanBtn").addEventListener("click", () => switchView("scanner"));
+        $("emptyGoScanBtn").addEventListener("click", () => switchView("scanner"));
+        $("historyStartScanBtn").addEventListener("click", () => switchView("scanner"));
+        $("viewAllHistoryBtn").addEventListener("click", () => switchView("history"));
+
+        const loadSample = async () => {
+          const data = await (await fetch("/api/sample")).json();
+          $("codeInput").value = data.code;
+          $("languageSelect").value = data.language || "python";
+          $("snippetNameInput").value = data.filename || "sample_demo.py";
+          switchView("scanner");
+          document.querySelector('.tab-btn[data-tab="paste"]').click();
+          renderGutter(); scheduleRealtimeScan();
+          showToast("Dummy sample code loaded — live scan active.", "info");
+        };
+        $("heroLoadSampleBtn").addEventListener("click", loadSample);
+        $("loadSampleBtn").addEventListener("click", loadSample);
+
+        document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((x) => x.classList.toggle("active", x === b));
+          ["paste", "upload", "github"].forEach((t) => { $(`tab-${t}`).style.display = b.dataset.tab === t ? "block" : "none"; });
+        }));
+
+        const ed = $("codeInput");
+        ed.addEventListener("input", () => { renderGutter(); scheduleRealtimeScan(); });
+        ed.addEventListener("scroll", () => { $("editorGutter").scrollTop = ed.scrollTop; });
+        ed.addEventListener("keydown", (e) => {
+          if (e.key === "Tab") {
+            e.preventDefault();
+            const s = ed.selectionStart, end = ed.selectionEnd;
+            ed.value = ed.value.slice(0, s) + "    " + ed.value.slice(end);
+            ed.selectionStart = ed.selectionEnd = s + 4;
+            renderGutter();
+          }
+        });
+        $("languageSelect").addEventListener("change", scheduleRealtimeScan);
+        $("clearCodeBtn").addEventListener("click", () => {
+          ed.value = ""; state.flaggedLines = new Set(); renderGutter(); scheduleRealtimeScan();
+        });
+        $("scanCodeBtn").addEventListener("click", runCodeScan);
+
+        // Multi-file & Folder Upload
+        $("browseFilesBtn").addEventListener("click", (e) => { e.stopPropagation(); $("multiFileInput").click(); });
+        $("browseFolderBtn").addEventListener("click", (e) => { e.stopPropagation(); $("folderInput").click(); });
+        $("dropzone").addEventListener("click", () => $("multiFileInput").click());
+        $("multiFileInput").addEventListener("change", (e) => { addFilesToQueue(e.target.files); e.target.value = ""; });
+        $("folderInput").addEventListener("change", (e) => { addFilesToQueue(e.target.files); e.target.value = ""; });
+        $("dropzone").addEventListener("dragover", (e) => { e.preventDefault(); $("dropzone").classList.add("dragover"); });
+        $("dropzone").addEventListener("dragleave", () => $("dropzone").classList.remove("dragover"));
+        $("dropzone").addEventListener("drop", (e) => { e.preventDefault(); $("dropzone").classList.remove("dragover"); addFilesToQueue(e.dataTransfer.files); });
+        $("clearFilesBtn").addEventListener("click", () => { state.queuedFiles = []; renderFileQueue(); });
+        $("scanBatchBtn").addEventListener("click", runBatchScan);
+
+        // GitHub
+        $("scanGithubBtn").addEventListener("click", runGithubScan);
+
+        // Results
+        document.querySelectorAll("#severityFilterPills .pill-btn").forEach((b) => b.addEventListener("click", () => {
+          document.querySelectorAll("#severityFilterPills .pill-btn").forEach((x) => x.classList.toggle("active", x === b));
+          state.selectedSeverity = b.dataset.sev;
+          renderFindingsTable();
+        }));
+        $("findingsSearchInput").addEventListener("input", (e) => { state.searchQuery = e.target.value; renderFindingsTable(); });
+        $("downloadJsonBtn").addEventListener("click", () => downloadReport(state.currentScan?.scan_id, "json"));
+        $("downloadTxtBtn").addEventListener("click", () => downloadReport(state.currentScan?.scan_id, "txt"));
+        $("downloadPdfBtn").addEventListener("click", () => downloadReport(state.currentScan?.scan_id, "pdf"));
+
+        // Vuln Detail Modal
+        $("vdCloseBtn").addEventListener("click", () => $("vulnDetailModal").classList.remove("show"));
+        $("vdDoneBtn").addEventListener("click", () => $("vulnDetailModal").classList.remove("show"));
+        $("vdRemediationSelect").addEventListener("change", saveRemediationStatus);
+        $("vdCopyEnvBtn").addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText($("vdEnvExample").textContent); showToast("Snippet copied.", "success"); } catch {}
+        });
+        $("vdAskAssistantBtn").addEventListener("click", () => {
+          const f = state.activeFinding;
+          $("vulnDetailModal").classList.remove("show");
+          switchView("assistant");
+          if (f) askAssistant(`Explain ${f.secret_type} on line ${f.line_number} and how to fix it`, f.id);
+        });
+
+        // Assistant
+        document.querySelectorAll(".assistant-chip").forEach((b) => b.addEventListener("click", () => askAssistant(b.dataset.q)));
+        $("assistantSendBtn").addEventListener("click", () => askAssistant());
+        $("assistantInput").addEventListener("keydown", (e) => { if (e.key === "Enter") askAssistant(); });
+
+        // Toolkit
+        document.querySelectorAll("#gitignoreStacks input").forEach((i) => i.addEventListener("change", refreshGitignore));
+        $("copyGitignoreBtn").addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText($("gitignorePreview").textContent); showToast(".gitignore copied.", "success"); } catch {}
+        });
+        $("downloadGitignoreBtn").addEventListener("click", () => {
+          const stacks = Array.from(document.querySelectorAll("#gitignoreStacks input:checked")).map((i) => i.value);
+          window.location.href = `/api/toolkit/gitignore?stacks=${encodeURIComponent(stacks.join(","))}&download=1`;
+        });
+        $("resetChecklistBtn").addEventListener("click", () => { localStorage.removeItem(CHECKLIST_KEY); renderChecklist(); });
+        document.querySelectorAll(".tk-copy").forEach((b) => b.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(b.dataset.copy || ""); showToast("Copied example.", "success"); } catch {}
+        }));
+
+        // History Clear Modal
+        $("clearHistoryBtn").addEventListener("click", () => $("confirmModal").classList.add("show"));
+        $("cancelClearBtn").addEventListener("click", () => $("confirmModal").classList.remove("show"));
+        $("confirmClearBtn").addEventListener("click", async () => {
+          await fetch("/api/history", { method: "DELETE" });
+          $("confirmModal").classList.remove("show");
+          state.currentScan = null;
+          $("resultsEmptyState").style.display = "block"; $("resultsContent").style.display = "none";
+          $("resultsNavBadge").classList.remove("show");
+          showToast("Scan history cleared.", "success");
+          loadHistory(); loadDashboard();
+        });
+
+        renderGutter();
+        renderChecklist();
+        refreshGitignore();
+        loadDashboard();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>

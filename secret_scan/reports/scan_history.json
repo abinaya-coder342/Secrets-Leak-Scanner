@@ -1,0 +1,379 @@
+[
+  {
+    "scan_id": "76089aa37e2b",
+    "timestamp": "2026-12-28T08:24:03Z",
+    "source_type": "file",
+    "target_name": "basic.py",
+    "file_size_bytes": 1579,
+    "language": "python",
+    "language_breakdown": {
+      "python": 1
+    },
+    "lines_scanned": 94,
+    "characters_scanned": 1579,
+    "files_count": 1,
+    "file_summaries": [
+      {
+        "filename": "basic.py",
+        "language": "python",
+        "lines_scanned": 94,
+        "total_findings": 0,
+        "security_score": 100,
+        "security_status": "SECURE"
+      }
+    ],
+    "total_findings": 0,
+    "risk_score": 0,
+    "security_score": 100,
+    "security_rating": "Excellent",
+    "security_score_disclaimer": "This 0-100 Security Score is an automated estimate based solely on scanner findings and is not a formal security certification or penetration test.",
+    "security_status": "SECURE",
+    "severity_counts": {
+      "CRITICAL": 0,
+      "HIGH": 0,
+      "MEDIUM": 0,
+      "LOW": 0
+    },
+    "category_counts": {},
+    "findings": [],
+    "highlighted_lines": [],
+    "skipped_files": []
+  },
+  {
+    "scan_id": "1a76186cde3b",
+    "timestamp": "2026-12-28T08:17:57Z",
+    "source_type": "paste",
+    "target_name": "sample_demo.py",
+    "file_size_bytes": 1295,
+    "language": "python",
+    "lines_scanned": 31,
+    "characters_scanned": 1295,
+    "files_count": 1,
+    "total_findings": 10,
+    "risk_score": 100,
+    "security_score": 0,
+    "security_rating": "Poor",
+    "security_score_disclaimer": "This 0-100 Security Score is an automated estimate based solely on scanner findings and is not a formal security certification or penetration test.",
+    "security_status": "CRITICAL RISK",
+    "severity_counts": {
+      "CRITICAL": 6,
+      "HIGH": 4,
+      "MEDIUM": 0,
+      "LOW": 0
+    },
+    "category_counts": {
+      "Cloud Credentials": 2,
+      "Database Credentials": 1,
+      "API Keys": 1,
+      "Access Tokens": 2,
+      "Cryptographic Keys": 1,
+      "JWT Tokens": 1,
+      "Environment Exposure": 1,
+      "Passwords": 1
+    },
+    "findings": [
+      {
+        "id": "F001",
+        "rule_id": "AWS_SECRET_KEY",
+        "filename": "sample_demo.py",
+        "line_number": 6,
+        "secret_type": "AWS Secret Access Key",
+        "category": "Cloud Credentials",
+        "severity": "CRITICAL",
+        "confidence": "HIGH",
+        "confidence_score": 99,
+        "status": "Confirmed Pattern",
+        "remediation_status": "Open",
+        "entropy": 4.66,
+        "in_comment": false,
+        "masked_preview": "wJal\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022EKEY",
+        "code_preview": "AWS_SECRET_ACCESS_KEY = \"wJal\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022EKEY\"",
+        "recommendations": {
+          "why_dangerous": "Paired with an AWS Access Key ID, the Secret Access Key grants full programmatic control over the associated IAM principal's cloud permissions.",
+          "solution": "Remove the secret from code and rely on IAM Roles, AWS SSO, or environment variables supplied by your CI/CD platform or secrets manager.",
+          "removal_steps": "Remove the assignment, check all branches and commits, rewrite Git history to eliminate the secret, and add pre-commit secret scanning.",
+          "env_var_example": "import os\nAWS_SECRET_ACCESS_KEY = os.getenv(\"AWS_SECRET_ACCESS_KEY\")",
+          "rotation_advice": "Immediately deactivate the paired AWS key pair in IAM, create a replacement only if necessary, and review CloudTrail activity from the exposure window."
+        }
+      },
+      {
+        "id": "F002",
+        "rule_id": "DB_CONNECTION_STRING",
+        "filename": "sample_demo.py",
+        "line_number": 9,
+        "secret_type": "Database Connection String",
+        "category": "Database Credentials",
+        "severity": "CRITICAL",
+        "confidence": "HIGH",
+        "confidence_score": 99,
+        "status": "Confirmed Pattern",
+        "remediation_status": "Open",
+        "entropy": 3.73,
+        "in_comment": false,
+        "masked_preview": "S3cr\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022026",
+        "code_preview": "DATABASE_URL = \"postgresql://admin_user:S3cr\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022026@db.internal.local:5432/prod_app\"",
+        "recommendations": {
+          "why_dangerous": "Database URIs with embedded credentials expose both the connection endpoint and password, potentially allowing attackers to exfiltrate, alter, or wipe production data.",
+          "solution": "Store the full connection URI in an environment variable (DATABASE_URL) or managed secret store, and restrict database network access via VPC/firewall rules.",
+          "removal_steps": "Replace the hardcoded URI with an environment variable reference, delete any cached configs, and clean Git history of previous commits.",
+          "env_var_example": "import os\nDATABASE_URL = os.getenv(\"DATABASE_URL\")",
+          "rotation_advice": "Change the database user's password immediately, update all connected services via secrets management, and audit database access logs."
+        }
+      },
+      {
+        "id": "F003",
+        "rule_id": "STRIPE_SECRET_KEY",
+        "filename": "sample_demo.py",
+        "line_number": 12,
+        "secret_type": "Stripe API Key",
+        "category": "API Keys",
+        "severity": "CRITICAL",
+        "confidence": "HIGH",
+        "confidence_score": 99,
+        "status": "Confirmed Pattern",
+        "remediation_status": "Open",
+        "entropy": 4.8,
+        "in_comment": false,
+        "masked_preview": "sk_t\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20223456",
+        "code_preview": "STRIPE_API_KEY = \"sk_t\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20223456\"",
+        "recommendations": {
+          "why_dangerous": "Stripe secret or restricted keys allow reading customer data, issuing refunds, creating charges, and modifying billing configurations.",
+          "solution": "Keep Stripe keys strictly server-side in environment variables or a secret manager. Never expose secret keys in client-side JS or HTML.",
+          "removal_steps": "Delete the hardcoded key, replace it with an environment variable lookup, purge the commit from Git history, and review Stripe audit logs.",
+          "env_var_example": "import os\nSTRIPE_SECRET_KEY = os.getenv(\"STRIPE_SECRET_KEY\")",
+          "rotation_advice": "Roll the compromised key immediately from the Stripe Dashboard (Developers \u2192 API keys) and update your runtime environment variables."
+        }
+      },
+      {
+        "id": "F004",
+        "rule_id": "GITHUB_TOKEN",
+        "filename": "sample_demo.py",
+        "line_number": 13,
+        "secret_type": "GitHub Access Token",
+        "category": "Access Tokens",
+        "severity": "CRITICAL",
+        "confidence": "HIGH",
+        "confidence_score": 99,
+        "status": "Confirmed Pattern",
+        "remediation_status": "Open",
+        "entropy": 4.95,
+        "in_comment": false,
+        "masked_preview": "ghp_\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022OPQR",
+        "code_preview": "GITHUB_TOKEN = \"ghp_\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022OPQR\"",
+        "recommendations": {
+          "why_dangerous": "A leaked GitHub token can allow attackers to clone private repositories, push malicious code, steal CI/CD secrets, or compromise software supply chains.",
+          "solution": "Store tokens in GitHub Actions Secrets, environment variables, or a credential vault, and use fine-grained tokens with minimal repository scopes.",
+          "removal_steps": "Remove the token from source code and configuration files, purge it from Git history, and verify no unauthorized commits or webhooks were added.",
+          "env_var_example": "import os\nGITHUB_TOKEN = os.getenv(\"GITHUB_TOKEN\")",
+          "rotation_advice": "Revoke the exposed token immediately in GitHub Settings \u2192 Developer Settings \u2192 Personal Access Tokens, then issue a new scoped replacement."
+        }
+      },
+      {
+        "id": "F005",
+        "rule_id": "PRIVATE_KEY_HEADER",
+        "filename": "sample_demo.py",
+        "line_number": 23,
+        "secret_type": "Private Key",
+        "category": "Cryptographic Keys",
+        "severity": "CRITICAL",
+        "confidence": "HIGH",
+        "confidence_score": 99,
+        "status": "Confirmed Pattern",
+        "remediation_status": "Open",
+        "entropy": 3.38,
+        "in_comment": false,
+        "masked_preview": "----\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022----",
+        "code_preview": "PRIVATE_KEY_HEADER = \"----\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022----\"",
+        "recommendations": {
+          "why_dangerous": "Exposed private keys allow attackers to impersonate your servers, decrypt intercepted TLS/SSH traffic, sign malicious artifacts, or gain persistent unauthorized access.",
+          "solution": "Remove the private key from source control immediately and load it at runtime from a protected file path, OS keystore, or secrets manager (AWS Secrets Manager, HashiCorp Vault, Azure Key Vault).",
+          "removal_steps": "Delete the key from the file, add *.pem / *.key / id_rsa to .gitignore, and scrub it from Git history using git-filter-repo or BFG Repo-Cleaner.",
+          "env_var_example": "import os\nPRIVATE_KEY_PATH = os.getenv(\"PRIVATE_KEY_PATH\")",
+          "rotation_advice": "Immediately generate a brand-new key pair, update authorized_keys / certificates / service configurations, and revoke the compromised key everywhere it is trusted."
+        }
+      },
+      {
+        "id": "F006",
+        "rule_id": "AWS_ACCESS_KEY",
+        "filename": "sample_demo.py",
+        "line_number": 5,
+        "secret_type": "AWS Access Key ID",
+        "category": "Cloud Credentials",
+        "severity": "CRITICAL",
+        "confidence": "HIGH",
+        "confidence_score": 90,
+        "status": "Confirmed Pattern",
+        "remediation_status": "Open",
+        "entropy": 3.68,
+        "in_comment": false,
+        "masked_preview": "AKIA\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022PLE",
+        "code_preview": "AWS_ACCESS_KEY_ID = \"AKIA\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022PLE\"",
+        "recommendations": {
+          "why_dangerous": "Leaked AWS access keys let attackers access cloud resources such as S3 buckets, EC2 instances, IAM roles, and databases, leading to data breaches and massive billing abuse.",
+          "solution": "Use IAM Roles (instance profiles, ECS task roles, IRSA, or OIDC federation) whenever possible, or inject credentials via environment variables / ~/.aws/credentials outside the repo.",
+          "removal_steps": "Delete the hardcoded key from the source file, commit the fix, purge it from Git history with git-filter-repo, and audit CloudTrail for unauthorized API calls.",
+          "env_var_example": "import os\nAWS_ACCESS_KEY_ID = os.getenv(\"AWS_ACCESS_KEY_ID\")",
+          "rotation_advice": "Deactivate and delete the exposed access key in the AWS IAM console immediately, issue a new least-privilege key only if required, and monitor AWS CloudTrail logs."
+        }
+      },
+      {
+        "id": "F007",
+        "rule_id": "JWT_TOKEN",
+        "filename": "sample_demo.py",
+        "line_number": 20,
+        "secret_type": "JWT Token",
+        "category": "JWT Tokens",
+        "severity": "HIGH",
+        "confidence": "HIGH",
+        "confidence_score": 99,
+        "status": "Confirmed Pattern",
+        "remediation_status": "Open",
+        "entropy": 5.45,
+        "in_comment": false,
+        "masked_preview": "eyJh\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022EjXk",
+        "code_preview": "AUTH_JWT = \"eyJh\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022EjXk\"",
+        "recommendations": {
+          "why_dangerous": "Hardcoded JWTs may grant active authenticated sessions, reveal internal claims/emails/roles in the base64-encoded payload, or be replayed until expiration.",
+          "solution": "Generate short-lived JWTs dynamically at runtime, keep signing secrets in environment variables, and never commit live bearer tokens to source control or tests.",
+          "removal_steps": "Delete the hardcoded token, replace test fixtures with clearly mocked placeholder strings, and remove the token from Git history.",
+          "env_var_example": "import os\nAUTH_JWT_TOKEN = os.getenv(\"AUTH_JWT_TOKEN\")",
+          "rotation_advice": "Invalidate the session/token immediately, revoke refresh tokens, and rotate the JWT signing secret if compromise is suspected."
+        }
+      },
+      {
+        "id": "F008",
+        "rule_id": "ACCESS_TOKEN_ASSIGNMENT",
+        "filename": "sample_demo.py",
+        "line_number": 14,
+        "secret_type": "Access Token",
+        "category": "Access Tokens",
+        "severity": "HIGH",
+        "confidence": "HIGH",
+        "confidence_score": 87,
+        "status": "Confirmed Pattern",
+        "remediation_status": "Open",
+        "entropy": 4.8,
+        "in_comment": false,
+        "masked_preview": "tok_\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022C3dE",
+        "code_preview": "ACCESS_TOKEN = \"tok_\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022C3dE\"",
+        "recommendations": {
+          "why_dangerous": "Hardcoded access or refresh tokens can be replayed by attackers to impersonate users or services and bypass standard login controls.",
+          "solution": "Obtain tokens dynamically through secure authentication flows and store service tokens strictly in environment variables or secret vaults.",
+          "removal_steps": "Delete the literal token from code, add secret-scanning checks to CI/CD, and clean affected commits from Git history.",
+          "env_var_example": "import os\nACCESS_TOKEN = os.getenv(\"ACCESS_TOKEN\")",
+          "rotation_advice": "Revoke the exposed token (and any linked refresh tokens) immediately and re-issue fresh credentials with shorter lifetimes."
+        }
+      },
+      {
+        "id": "F009",
+        "rule_id": "ENV_HARDCODED_WRITE",
+        "filename": "sample_demo.py",
+        "line_number": 26,
+        "secret_type": "Environment Variable Exposure",
+        "category": "Environment Exposure",
+        "severity": "HIGH",
+        "confidence": "HIGH",
+        "confidence_score": 85,
+        "status": "Confirmed Pattern",
+        "remediation_status": "Open",
+        "entropy": 3.97,
+        "in_comment": false,
+        "masked_preview": "whse\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022eeff",
+        "code_preview": "os.environ[\"WEBHOOK_SECRET\"] = \"whse\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022eeff\"",
+        "recommendations": {
+          "why_dangerous": "Assigning literal secrets directly to os.environ or process.env in source code defeats the purpose of environment variables by exposing the secret in version control.",
+          "solution": "Define environment variables externally in your OS, container orchestrator, CI/CD secrets, or an untracked local .env file.",
+          "removal_steps": "Delete the hardcoded assignment from source code, supply the variable at runtime instead, and remove the exposed commit from Git history.",
+          "env_var_example": "import os\nWEBHOOK_SECRET = os.getenv(\"WEBHOOK_SECRET\")",
+          "rotation_advice": "Rotate any credential that was assigned directly in source code before deploying the updated configuration."
+        }
+      },
+      {
+        "id": "F010",
+        "rule_id": "PASSWORD_ASSIGNMENT",
+        "filename": "sample_demo.py",
+        "line_number": 17,
+        "secret_type": "Hardcoded Password",
+        "category": "Passwords",
+        "severity": "HIGH",
+        "confidence": "HIGH",
+        "confidence_score": 84,
+        "status": "Confirmed Pattern",
+        "remediation_status": "Open",
+        "entropy": 4.11,
+        "in_comment": false,
+        "masked_preview": "Supe\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022d!99",
+        "code_preview": "ADMIN_PASSWORD = \"Supe\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022d!99\"",
+        "recommendations": {
+          "why_dangerous": "Plaintext passwords in source code can be discovered by anyone with repository access, enabling direct account takeover or lateral movement.",
+          "solution": "Store passwords in environment variables or a secret manager. For user accounts, always store strong salted hashes (Argon2id or bcrypt), never plaintext.",
+          "removal_steps": "Remove the hardcoded password from the file, move it to runtime configuration outside version control, and purge it from Git history.",
+          "env_var_example": "import os\nADMIN_PASSWORD = os.getenv(\"ADMIN_PASSWORD\")",
+          "rotation_advice": "Change the compromised password immediately across all affected accounts and environments, and enable MFA where supported."
+        }
+      }
+    ],
+    "highlighted_lines": [
+      {
+        "line_number": 5,
+        "severity": "CRITICAL",
+        "secret_type": "AWS Access Key ID",
+        "masked_code": "AWS_ACCESS_KEY_ID = \"AKIA\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022PLE\""
+      },
+      {
+        "line_number": 6,
+        "severity": "CRITICAL",
+        "secret_type": "AWS Secret Access Key",
+        "masked_code": "AWS_SECRET_ACCESS_KEY = \"wJal\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022EKEY\""
+      },
+      {
+        "line_number": 9,
+        "severity": "CRITICAL",
+        "secret_type": "Database Connection String",
+        "masked_code": "DATABASE_URL = \"postgresql://admin_user:S3cr\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022026@db.internal.local:5432/prod_app\""
+      },
+      {
+        "line_number": 12,
+        "severity": "CRITICAL",
+        "secret_type": "Stripe API Key",
+        "masked_code": "STRIPE_API_KEY = \"sk_t\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20223456\""
+      },
+      {
+        "line_number": 13,
+        "severity": "CRITICAL",
+        "secret_type": "GitHub Access Token",
+        "masked_code": "GITHUB_TOKEN = \"ghp_\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022OPQR\""
+      },
+      {
+        "line_number": 14,
+        "severity": "HIGH",
+        "secret_type": "Access Token",
+        "masked_code": "ACCESS_TOKEN = \"tok_\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022C3dE\""
+      },
+      {
+        "line_number": 17,
+        "severity": "HIGH",
+        "secret_type": "Hardcoded Password",
+        "masked_code": "ADMIN_PASSWORD = \"Supe\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022d!99\""
+      },
+      {
+        "line_number": 20,
+        "severity": "HIGH",
+        "secret_type": "JWT Token",
+        "masked_code": "AUTH_JWT = \"eyJh\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022EjXk\""
+      },
+      {
+        "line_number": 23,
+        "severity": "CRITICAL",
+        "secret_type": "Private Key",
+        "masked_code": "PRIVATE_KEY_HEADER = \"----\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022----\""
+      },
+      {
+        "line_number": 26,
+        "severity": "HIGH",
+        "secret_type": "Environment Variable Exposure",
+        "masked_code": "os.environ[\"WEBHOOK_SECRET\"] = \"whse\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022eeff\""
+      }
+    ]
+  }
+]
