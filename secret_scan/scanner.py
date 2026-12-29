@@ -74,21 +74,28 @@ PLACEHOLDER_SUBSTRINGS = (
 )
 
 # Values that look like UI text, URL paths, or variable references rather than secrets.
+# Only strictly formatted variable identifiers are matched so hardcoded fallback
+# values (e.g., "${DB_PASS:-<fallback>}") and real secrets are still flagged.
 NON_SECRET_VALUE_RE = re.compile(
     r"^(?:"
-    r"https?://[^\s:@]+$|"          # Plain URL without embedded credentials
-    r"/[A-Za-z0-9_./-]*$|"          # Route / file path
-    r"\$\{[A-Za-z0-9_.-]+\}$|"      # ${ENV_VAR} interpolation
-    r"\$[A-Za-z_][A-Za-z0-9_]*$|"   # $ENV_VAR reference
-    r"%[A-Za-z_][A-Za-z0-9_]*%$|"   # %ENV_VAR% Windows reference
-    r"\{\{[A-Za-z0-9_.-]+\}\}$|"    # {{template_var}}
-    r"<[^>]{1,64}>$|"               # <PLACEHOLDER>
-    r"\*{3,}$|"                     # ***** already masked
-    r"[xX]{4,}$|"                   # xxxx masked
-    r"\.{3,}$|"                     # ...
-    r"•+$|"                         # already bullet-masked
-    r"Enter\s+.+$|"                 # UI label/prompt text
-    r"Please\s+.+$"                 # UI message text
+    r"https?://[^\s:@]+|"                                               # Plain URL without embedded credentials
+    r"/[A-Za-z0-9_./-]*|"                                               # Route / file path
+    r"\$\{[A-Za-z_][A-Za-z0-9_.-]*(?::-\s*)?\}|"                        # ${SECRET_NAME}, ${env.VAR}, ${VAR:-}
+    r"\$\{env:[A-Za-z_][A-Za-z0-9_.-]*\}|"                              # ${env:SECRET_NAME}
+    r"\$\{\{\s*(?:env|secrets|vars)\.[A-Za-z_][A-Za-z0-9_.-]*\s*\}\}|"  # ${{ secrets.VAR }}, ${{ env.VAR }}
+    r"\$\{\{\{[A-Za-z_][A-Za-z0-9_.-]*\}\}\}|"                          # Python .format() escaped ${{{var}}}
+    r"\$env:[A-Za-z_][A-Za-z0-9_]*|"                                    # PowerShell $env:SECRET_NAME
+    r"\$\([A-Za-z_][A-Za-z0-9_.-]*\)|"                                  # $(SECRET_NAME) Make / Azure DevOps
+    r"\$[A-Za-z_][A-Za-z0-9_]*|"                                        # $SECRET_NAME shell reference
+    r"%[A-Za-z_][A-Za-z0-9_]*%|"                                        # %SECRET_NAME% Windows reference
+    r"\{\{[A-Za-z_][A-Za-z0-9_.-]*\}\}|"                                # {{template_var}}
+    r"<[^>]{1,64}>|"                                                    # <PLACEHOLDER>
+    r"\*{3,}|"                                                          # ***** already masked
+    r"[xX]{4,}|"                                                        # xxxx masked
+    r"\.{3,}|"                                                          # ...
+    r"•+|"                                                              # already bullet-masked
+    r"Enter\s+.+|"                                                      # UI label/prompt text
+    r"Please\s+.+"                                                      # UI message text
     r")$",
     re.IGNORECASE,
 )
@@ -1536,38 +1543,11 @@ def generate_gitignore(stacks: List[str]) -> str:
 
 def get_sample_code() -> str:
     """
-    Return safe, realistic sample source code containing DUMMY credentials
-    for testing and demonstration purposes. None of these are real secrets.
+    Load demo source code containing clearly fake placeholder credentials from
+    the dedicated test suite module so scanner.py stores zero secret-like literals.
     """
-    return '''# SECRET SCAN Demo File - DUMMY CREDENTIALS ONLY (DO NOT USE IN PRODUCTION)
-import os
-
-# 1. AWS-style access key & secret (fictional demo values)
-AWS_ACCESS_KEY_ID = "AKIAIOSFODNN7EXAMPLE"
-AWS_SECRET_ACCESS_KEY = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
-
-# 2. Database connection string with embedded password
-DATABASE_URL = "postgresql://admin_user:S3cr3tDbP@ss!2026@db.internal.local:5432/prod_app"
-
-# 3. Hardcoded API key and access token
-STRIPE_API_KEY = "sk_test_51DummyKeyForTestingOnlyAbCdEf123456"
-GITHUB_TOKEN = "ghp_DemoToken9876543210abcdefghijklmnOPQR"
-ACCESS_TOKEN = "tok_demo_9xK2mP7qR4sT8vW1zA6bC3dE"
-
-# 4. Hardcoded admin password
-ADMIN_PASSWORD = "SuperSecretAdminPassword!99"
-
-# 5. JWT-like token (dummy payload & signature)
-AUTH_JWT = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZW1vX3VzZXIiLCJyb2xlIjoiYWRtaW4ifQ.dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
-
-# 6. Private key header indicator (no real key material)
-PRIVATE_KEY_HEADER = "-----BEGIN RSA PRIVATE KEY-----"
-
-# 7. Hardcoded environment variable exposure
-os.environ["WEBHOOK_SECRET"] = "whsec_demo_9988776655aabbccddeeff"
-
-# Safe examples (should NOT be flagged by false-positive filters)
-REAL_API_KEY = os.getenv("REAL_API_KEY")
-TOKEN_HEADER_NAME = "Authorization"
-PASSWORD_LABEL = "Enter your password"
-'''
+    try:
+        from tests.test_scanner import build_demo_sample_code
+    except ImportError:
+        from .tests.test_scanner import build_demo_sample_code
+    return build_demo_sample_code()
