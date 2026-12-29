@@ -107,6 +107,49 @@ ENV_READ_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Generic assignment rules where clearly fake placeholder strings may safely be
+# identified as test fixtures. Provider-signature rules (AWS, GitHub, Stripe,
+# JWT, DB URIs, Private Keys, OAuth, etc.) are NEVER suppressed by this filter.
+GENERIC_ASSIGNMENT_RULES = {
+    "API_KEY_ASSIGNMENT",
+    "ACCESS_TOKEN_ASSIGNMENT",
+    "PASSWORD_ASSIGNMENT",
+    "HARDCODED_SECRET_ASSIGNMENT",
+    "ENV_HARDCODED_WRITE",
+    "XML_CREDENTIAL_TAG",
+}
+
+# Unmistakably fake, human-readable placeholder labels (strictly alphabetic/separator
+# tokens — values with digits or credential symbols like "!", "@", "#" are NEVER
+# suppressed so realistic passwords/keys stay detected even if labeled "fake").
+CLEAR_FAKE_PLACEHOLDER_RE = re.compile(
+    r"^(?:"
+    r"(?:fake|dummy|mock|sample|placeholder|example|stub|redacted)[A-Za-z_-]*|"
+    r"(?:tok|whsec|key|secret|pass|pwd|token|api|db)[_-](?:fake|dummy|mock|sample|placeholder|example|stub)[A-Za-z_-]*|"
+    r"not[_-]?a?[_-]?real[_-]?[A-Za-z_-]*|"
+    r"replace[_-]?with[_-]?[A-Za-z_-]*"
+    r")$",
+    re.IGNORECASE,
+)
+
+# Detects Python f-string / template interpolation fragments where a regex
+# stopped early at an inner quote (e.g., f'PASSWORD = "{fx["key"]}"' or
+# f'DB_PASSWORD = "${{DB_PASS:-{fx["key"]}}}"').
+DYNAMIC_INTERPOLATION_RE = re.compile(
+    r"^(?:"
+    r"\{[A-Za-z_][A-Za-z0-9_.]*\[|"                                  # {fx[...  (inner-quote truncation)
+    r"\{[A-Za-z_][A-Za-z0-9_.\[\]'\"-]*\}|"                          # {var} or {obj.attr}
+    r"\$\{\{[A-Za-z_][A-Za-z0-9_.-]*:-\{[A-Za-z_][A-Za-z0-9_.]*\["   # ${{VAR:-{fx[...
+    r")$"
+)
+
+# Matches test/fixture file paths (used only for stricter fake-placeholder
+# validation — test files are NEVER skipped or excluded from scanning).
+TEST_FILE_PATH_RE = re.compile(
+    r"(?:^|/)(?:tests?|__tests__|fixtures?)/|(?:^|/)test_[^/]+\.py$|(?:^|/)[^/]+_test\.py$|\.(?:test|spec)\.[jt]sx?$",
+    re.IGNORECASE,
+)
+
 # Indicators used to reduce confidence when a credential looks like a test/sample value.
 WEAK_OR_TEST_INDICATOR_RE = re.compile(
     r"(?:dummy|sample|example|demo|mock|fake|test_?key|sandbox|tutorial)",
@@ -446,7 +489,7 @@ RULES: List[DetectionRule] = [
         category="Passwords",
         severity="HIGH",
         pattern=re.compile(
-            r"""(?i)(?:["'])?\b([a-z0-9_.-]*(?:password|passwd|pwd|db_?pass|admin_?pass|root_?pass|user_?pass)[a-z0-9_.-]*)\b(?:["'])?\s*[:=]\s*(?:["']([^"'\r\n]{4,128})["']|([^\s,;'"`#<>(){}\[\]]{6,128}))"""
+            r"""(?i)(?:["'])?\b([a-z0-9_.-]*(?:password|passwd|pwd|db_?pass|admin_?pass|root_?pass|user_?pass|app_?pass|prod_?pass)[a-z0-9_.-]*)\b(?:["'])?\s*[:=]\s*(?:["']([^"'\r\n]{4,128})["']|([^\s,;'"`#<>(){}\[\]]{6,128}))"""
         ),
         base_confidence=78,
         secret_group=2,
@@ -762,6 +805,48 @@ def detect_language(code: str, filename: str = "", requested_language: str = "au
     return "text"
 
 
+def _is_test_file(filename: str) -> bool:
+    """Return True if filename appears to be a test or fixture file."""
+    normalized = (filename or "").replace("\\", "/").strip()
+    if not normalized:
+        return False
+    return bool(TEST_FILE_PATH_RE.search(normalized))
+
+
+def _is_dynamic_interpolation(line: str, value: str) -> bool:
+    """
+    Detect runtime variable interpolations inside Python f-strings or template
+    strings (e.g., f'ADMIN_PASSWORD = "{fx["key"]}"'), avoiding false positives
+    without suppressing hardcoded literals inside f-strings.
+    """
+    val = value.strip()
+    if not val:
+        return False
+    has_fstring = bool(re.search(r"""\bf\\?["']""", line))
+    if has_fstring and DYNAMIC_INTERPOLATION_RE.match(val):
+        return True
+    if has_fstring and val.startswith("${{") and ":-{" in val:
+        return True
+    return False
+
+
+def _is_fake_test_placeholder(value: str, rule_id: str, is_test_file: bool) -> bool:
+    """
+    Identify unmistakably fake placeholder strings in generic assignment rules.
+    NEVER suppresses provider-signature rules (AWS, GitHub, Stripe, JWT, DB URIs,
+    private keys, OAuth) or high-entropy random values outside test fixtures.
+    """
+    if rule_id not in GENERIC_ASSIGNMENT_RULES:
+        return False
+    val = value.strip()
+    if not CLEAR_FAKE_PLACEHOLDER_RE.match(val):
+        return False
+    # Outside test files, still flag long high-entropy strings even if prefixed with "fake".
+    if not is_test_file and len(val) > 20 and shannon_entropy(val) >= 4.1:
+        return False
+    return True
+
+
 def _is_false_positive_value(
     value: str,
     raw_rhs: str = "",
@@ -915,6 +1000,7 @@ def scan_code(
 
     detected_lang = detect_language(code, filename=filename, requested_language=language)
     is_env_file = detected_lang == "env" or filename.lower().endswith(".env")
+    is_test_fixture = _is_test_file(filename)
 
     lines = code.splitlines()
     raw_findings: List[Dict[str, object]] = []
@@ -976,6 +1062,15 @@ def scan_code(
                 if rule.check_placeholder and _is_false_positive_value(
                     secret_value, raw_rhs=raw_rhs, is_quoted=is_quoted, is_env_file=is_env_file
                 ):
+                    continue
+
+                # Skip dynamic Python f-string / template interpolations (not literal secrets).
+                if rule.check_placeholder and _is_dynamic_interpolation(line, secret_value):
+                    continue
+
+                # Skip unmistakably fake placeholder labels in generic assignment rules
+                # (provider-signature rules and genuine secrets in test files stay active).
+                if _is_fake_test_placeholder(secret_value, rule.rule_id, is_test_fixture):
                     continue
 
                 # Entropy threshold check to suppress plain English words/constants.
@@ -1107,7 +1202,12 @@ def scan_code(
     else:
         security_status = "SECURE"
 
-    security_score, security_rating = compute_security_score(severity_counts)
+    security_score, security_rating = compute_security_score(severity_counts, findings=raw_findings)
+    validated_count = sum(
+        1 for f in raw_findings
+        if f.get("remediation_status", "Open") not in {"Resolved", "Accepted Risk"}
+        and not f.get("is_test_placeholder", False)
+    )
     highlighted_lines = [affected_lines_map[ln] for ln in sorted(affected_lines_map.keys())]
 
     return {
@@ -1116,6 +1216,7 @@ def scan_code(
         "characters_scanned": len(code),
         "files_count": 1,
         "total_findings": len(raw_findings),
+        "validated_findings": validated_count,
         "risk_score": risk_score,
         "security_score": security_score,
         "security_rating": security_rating,
@@ -1128,18 +1229,43 @@ def scan_code(
     }
 
 
-def compute_security_score(severity_counts: Dict[str, int]) -> Tuple[int, str]:
+def compute_security_score(
+    severity_counts: Dict[str, int],
+    findings: Optional[List[Dict[str, object]]] = None,
+) -> Tuple[int, str]:
     """
-    Calculate an estimated 0-100 Security Score from severity counts.
-    Higher is better (100 = no findings detected by automated rules).
+    Calculate an estimated 0-100 Security Score based on validated findings.
+    - When `findings` is provided, excludes Resolved / Accepted Risk items and
+      test placeholders, and weights deductions by confidence level:
+      HIGH (1.0x), MEDIUM (0.85x), LOW (0.6x).
+    - Falls back to severity_counts weighting when `findings` is omitted.
+    Higher is better (100 = no open validated findings detected).
     """
-    deduction = (
-        int(severity_counts.get("CRITICAL", 0)) * 25
-        + int(severity_counts.get("HIGH", 0)) * 12
-        + int(severity_counts.get("MEDIUM", 0)) * 6
-        + int(severity_counts.get("LOW", 0)) * 2
-    )
-    score = max(0, min(100, 100 - deduction))
+    severity_weights = {"CRITICAL": 25.0, "HIGH": 12.0, "MEDIUM": 6.0, "LOW": 2.0}
+    confidence_factors = {"HIGH": 1.0, "MEDIUM": 0.85, "LOW": 0.6}
+
+    if findings is not None:
+        deduction = 0.0
+        for f in findings:
+            if f.get("remediation_status", "Open") in {"Resolved", "Accepted Risk"}:
+                continue
+            if f.get("is_test_placeholder", False):
+                continue
+            sev = str(f.get("severity", "LOW")).upper()
+            conf = str(f.get("confidence", "HIGH")).upper()
+            base_w = severity_weights.get(sev, 2.0)
+            factor = confidence_factors.get(conf, 0.85)
+            deduction += base_w * factor
+        deduction_int = round(deduction)
+    else:
+        deduction_int = int(
+            int(severity_counts.get("CRITICAL", 0)) * 25
+            + int(severity_counts.get("HIGH", 0)) * 12
+            + int(severity_counts.get("MEDIUM", 0)) * 6
+            + int(severity_counts.get("LOW", 0)) * 2
+        )
+
+    score = max(0, min(100, 100 - deduction_int))
     if score >= 90:
         rating = "Excellent"
     elif score >= 75:
@@ -1243,7 +1369,12 @@ def scan_files(files: List[Dict[str, str]]) -> Dict[str, object]:
     for idx, finding in enumerate(all_findings, start=1):
         finding["id"] = f"F{idx:03d}"
 
-    security_score, security_rating = compute_security_score(severity_counts)
+    security_score, security_rating = compute_security_score(severity_counts, findings=all_findings)
+    validated_count = sum(
+        1 for f in all_findings
+        if f.get("remediation_status", "Open") not in {"Resolved", "Accepted Risk"}
+        and not f.get("is_test_placeholder", False)
+    )
     weighted = (
         severity_counts["CRITICAL"] * 30
         + severity_counts["HIGH"] * 18
@@ -1279,6 +1410,7 @@ def scan_files(files: List[Dict[str, str]]) -> Dict[str, object]:
         "files_count": len(files),
         "file_summaries": file_summaries,
         "total_findings": len(all_findings),
+        "validated_findings": validated_count,
         "risk_score": risk_score,
         "security_score": security_score,
         "security_rating": security_rating,

@@ -950,16 +950,31 @@ def update_finding_status(scan_id: str, finding_id: str):
             "error": f"Invalid status. Allowed: {', '.join(REMEDIATION_STATUSES)}"
         }), 400
 
+    updated_score = None
+    updated_rating = None
     with _history_lock:
         records = _load_history()
         updated = False
         for rec in records:
             if rec.get("scan_id") == scan_id:
-                for finding in rec.get("findings") or []:
+                findings_list = rec.get("findings") or []
+                for finding in findings_list:
                     if finding.get("id") == finding_id:
                         finding["remediation_status"] = new_status
                         updated = True
                         break
+                if updated:
+                    # Recalculate Security Score based on remaining open validated findings.
+                    updated_score, updated_rating = compute_security_score(
+                        rec.get("severity_counts") or {},
+                        findings=findings_list,
+                    )
+                    rec["security_score"] = updated_score
+                    rec["security_rating"] = updated_rating
+                    rec["validated_findings"] = sum(
+                        1 for f in findings_list
+                        if f.get("remediation_status", "Open") not in {"Resolved", "Accepted Risk"}
+                    )
                 break
         if not updated:
             return jsonify({"error": "Scan or finding not found."}), 404
@@ -969,6 +984,8 @@ def update_finding_status(scan_id: str, finding_id: str):
         "scan_id": scan_id,
         "finding_id": finding_id,
         "remediation_status": new_status,
+        "security_score": updated_score,
+        "security_rating": updated_rating,
     })
 
 
