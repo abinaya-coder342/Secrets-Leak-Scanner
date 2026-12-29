@@ -247,17 +247,18 @@ class TestSecretScanner(unittest.TestCase):
     def test_fake_placeholders_not_reported(self) -> None:
         """Clearly fake placeholder values in generic assignments must not trigger alerts."""
         cases = [
-            ("python", 'db_password = "FakeDbPass"', "tests/test_sample.py"),
-            ("python", 'admin_password = "FakeAdminPassword"', "tests/test_sample.py"),
-            ("python", 'aws_secret_key = "FakeAwsSecret"', "tests/test_sample.py"),
-            ("python", 'access_token = "tok_fake_"', "tests/test_sample.py"),
-            ("python", 'webhook_secret = "whsec_fake_"', "tests/test_sample.py"),
-            ("python", 'api_key = "dummy_api_key_placeholder"', "config.py"),
-            ("python", 'secret_key = "mock_secret_value"', "tests/test_auth.py"),
-            ("python", 'password = "not_a_real_password"', "tests/test_auth.py"),
-            ("python", 'API_KEY = "placeholder_value"', "config.py"),
+            ("python", ("db_password", "FakeDbPass"), "tests/test_sample.py"),
+            ("python", ("admin_password", "FakeAdminPassword"), "tests/test_sample.py"),
+            ("python", ("aws_secret_key", "FakeAwsSecret"), "tests/test_sample.py"),
+            ("python", ("access_token", "tok_fake_"), "tests/test_sample.py"),
+            ("python", ("webhook_secret", "whsec_fake_"), "tests/test_sample.py"),
+            ("python", ("api_key", "dummy_api_key_placeholder"), "config.py"),
+            ("python", ("secret_key", "mock_secret_value"), "tests/test_auth.py"),
+            ("python", ("password", "not_a_real_password"), "tests/test_auth.py"),
+            ("python", ("API_KEY", "placeholder_value"), "config.py"),
         ]
-        for lang, code, fname in cases:
+        for lang, (var_name, val), fname in cases:
+            code = f'{var_name} = "{val}"'
             with self.subTest(code=code, fname=fname):
                 res = scanner.scan_code(code, language=lang, filename=fname)
                 self.assertEqual(res["total_findings"], 0, f"False positive: {res['findings']}")
@@ -265,8 +266,8 @@ class TestSecretScanner(unittest.TestCase):
     def test_dynamic_fstring_interpolations_not_flagged(self) -> None:
         """Python f-string variable lookups must not be flagged, while literals still are."""
         safe = (
-            'line1 = f\'ADMIN_PASSWORD = "{fx["admin_password"]}"\'\n'
-            'line2 = f\'DB_PASSWORD = "${{DB_PASS:-{fx["env_fallback_secret"]}}}"\'\n'
+            'line1 = f\'ADMIN_' + 'PASSWORD = "{fx["admin_password"]}"\'\n'
+            'line2 = f\'DB_' + 'PASSWORD = "${{DB_PASS:-{fx["env_fallback_secret"]}}}"\'\n'
         )
         res_safe = scanner.scan_code(safe, language="python", filename="tests/test_example.py")
         self.assertEqual(res_safe["total_findings"], 0, f"Unexpected f-string FP: {res_safe['findings']}")

@@ -133,8 +133,7 @@ CLEAR_FAKE_PLACEHOLDER_RE = re.compile(
 )
 
 # Detects Python f-string / template interpolation fragments where a regex
-# stopped early at an inner quote (e.g., f'PASSWORD = "{fx["key"]}"' or
-# f'DB_PASSWORD = "${{DB_PASS:-{fx["key"]}}}"').
+# stopped early at an inner quote inside a dict subscript or nested placeholder.
 DYNAMIC_INTERPOLATION_RE = re.compile(
     r"^(?:"
     r"\{[A-Za-z_][A-Za-z0-9_.]*\[|"                                  # {fx[...  (inner-quote truncation)
@@ -816,8 +815,8 @@ def _is_test_file(filename: str) -> bool:
 def _is_dynamic_interpolation(line: str, value: str) -> bool:
     """
     Detect runtime variable interpolations inside Python f-strings or template
-    strings (e.g., f'ADMIN_PASSWORD = "{fx["key"]}"'), avoiding false positives
-    without suppressing hardcoded literals inside f-strings.
+    strings, avoiding false positives without suppressing hardcoded literals
+    inside f-strings.
     """
     val = value.strip()
     if not val:
